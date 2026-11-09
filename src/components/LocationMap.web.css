@@ -1,0 +1,37 @@
+.location-pulse {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 1px 5px #0006;
+}
+
+.location-pulse::before {
+  position: absolute;
+  inset: -10px;
+  border: 2px solid #2563eb;
+  border-radius: 50%;
+  animation: location-pulse 1.8s ease-out infinite;
+  content: '';
+}
+
+@keyframes location-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.65;
+  }
+
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-pulse::before {
+    animation: none;
+    opacity: 0.35;
+  }
+}

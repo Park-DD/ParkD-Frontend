@@ -1,0 +1,1136 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  getCarImageUrl,
+  getParkingSignDetails,
+  loadParkingState,
+  saveCurrentParking,
+  selectParkingCar,
+} from '../lib/parkingApi';
+
+const sideNames = {
+  E: 'East side',
+  N: 'North side',
+  S: 'South side',
+  W: 'West side',
+};
+const minimumParkingSearchZoom = 16;
+const carPlaceholderImage = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
+
+function getCarName(car) {
+  return car?.name || (car ? `${car.make} ${car.model}` : 'Your car');
+}
+
+function getCarImageSource(car, token) {
+  return {
+    uri: getCarImageUrl(car.imagePath),
+    headers: { Authorization: `Bearer ${token}` },
+  };
+}
+
+export default function ParkingAssistant({
+  userId,
+  getToken,
+  location,
+  parkingOrigin,
+  onParkingOriginChange,
+  onParkingPanelHeightChange,
+  parkingSearchCenter,
+  onParkingSearchCenterChange,
+  isPickingParkingLocation,
+  onPickingParkingLocationChange,
+  selectedParkingLocation,
+  onSelectedParkingLocationChange,
+  selectedParkedCarId,
+  onParkedCarSelectionHandled,
+  isParkingMode,
+  onParkingModeChange,
+  selectedParkingSign,
+  onParkingSignSelect,
+  onOpenProfile,
+  onParkedCarsChange,
+}) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [parkingState, setParkingState] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingSign, setIsLoadingSign] = useState(false);
+  const [isCarPickerOpen, setIsCarPickerOpen] = useState(false);
+  const [hasChosenCar, setHasChosenCar] = useState(false);
+  const [imageToken, setImageToken] = useState(null);
+  const [pickerHeight] = useState(() => new Animated.Value(0));
+  const getTokenRef = useRef(getToken);
+  const cars = useMemo(() => parkingState?.cars ?? [], [parkingState?.cars]);
+  const maxPickerHeight = Math.min(240, height * 0.36);
+  const activeCar = useMemo(
+    () => parkingState?.cars.find(car => car.id === parkingState.activeParking?.carId) ?? null,
+    [parkingState],
+  );
+  const selectedCar = useMemo(
+    () => parkingState?.cars.find(car => car.id === parkingState.selectedCarId) ?? null,
+    [parkingState],
+  );
+  const displayCar = selectedCar || activeCar;
+
+  useEffect(() => {
+    getTokenRef.current = getToken;
+  }, [getToken]);
+
+  useEffect(() => {
+    let isMounted = true;
+    loadParkingState(() => getTokenRef.current()).then(state => {
+      if (isMounted) {
+        setParkingState(state);
+        onParkedCarsChange?.(state.cars.filter(car => car.parking));
+      }
+    }).catch(error => {
+      if (isMounted) {
+        setLoadError(error instanceof Error ? error.message : 'Parking information could not be loaded.');
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [onParkedCarsChange, userId]);
+
+  useEffect(() => {
+    if (!cars.some(car => car.imagePath)) {
+      return undefined;
+    }
+
+    let isMounted = true;
+    getTokenRef.current().then(token => {
+      if (isMounted) {
+        setImageToken(token);
+      }
+    }).catch(error => {
+      if (isMounted) {
+        setActionError(error instanceof Error ? error.message : 'Car photo could not be loaded.');
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [cars]);
+
+  useEffect(() => {
+    const targetHeight = isCarPickerOpen
+      ? Math.min(maxPickerHeight, Math.max(84, cars.length * 64 + 20))
+      : 0;
+    const animation = Animated.timing(pickerHeight, {
+      toValue: targetHeight,
+      duration: 220,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [cars.length, isCarPickerOpen, maxPickerHeight, pickerHeight]);
+
+  const closeCarPicker = useCallback(() => {
+    setIsCarPickerOpen(false);
+    pickerHeight.stopAnimation();
+    pickerHeight.setValue(0);
+  }, [pickerHeight]);
+
+  useEffect(() => {
+    if (
+      !selectedParkingSign?.id ||
+      selectedParkingSign.detailsLoaded ||
+      Array.isArray(selectedParkingSign.signs)
+    ) {
+      return undefined;
+    }
+
+    // Fetch full rule text only after a tile sign is selected; ignore results after deselection.
+    let isCancelled = false;
+    Promise.resolve()
+      .then(() => {
+        if (isCancelled) {
+          return null;
+        }
+        setIsLoadingSign(true);
+        setActionError(null);
+        return getParkingSignDetails(selectedParkingSign.id);
+      })
+      .then(sign => {
+        if (!isCancelled && sign) {
+          onParkingSignSelect({ ...sign, detailsLoaded: true });
+        }
+      })
+      .catch(error => {
+        if (!isCancelled) {
+          const message = error instanceof Error ? error.message : 'Parking sign rules could not be loaded.';
+          setActionError(message);
+          onParkingSignSelect({ ...selectedParkingSign, detailsLoaded: true, detailsError: message });
+        }
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setIsLoadingSign(false);
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [onParkingSignSelect, selectedParkingSign]);
+
+  const startParking = useCallback(async (searchOrigin = location, originType = 'person', originLabel = 'Your location') => {
+    if (!searchOrigin) {
+      setActionError('Location unavailable.');
+      return;
+    }
+
+    closeCarPicker();
+    onParkingSignSelect(null);
+    onSelectedParkingLocationChange(null);
+    onPickingParkingLocationChange(false);
+    onParkingPanelHeightChange(0);
+    setActionError(null);
+    onParkingOriginChange({ ...searchOrigin, type: originType, label: originLabel });
+    onParkingSearchCenterChange({ ...searchOrigin, zoom: 18 });
+    onParkingModeChange(true);
+  }, [
+    closeCarPicker,
+    location,
+    onParkingModeChange,
+    onParkingOriginChange,
+    onParkingPanelHeightChange,
+    onParkingSearchCenterChange,
+    onParkingSignSelect,
+    onPickingParkingLocationChange,
+    onSelectedParkingLocationChange,
+  ]);
+
+  const finishParking = async (sign, locationOverride) => {
+    if (!parkingState?.selectedCarId || isSaving) {
+      setActionError('Select a car in your profile first.');
+      return;
+    }
+
+    const car = parkingState.cars.find(candidate => candidate.id === parkingState.selectedCarId);
+    if (!car) {
+      setActionError('Select a car in your profile first.');
+      return;
+    }
+
+    setActionError(null);
+    setIsSaving(true);
+    try {
+      const parkedAt = new Date().toISOString();
+      const parkedLocation = {
+        latitude: locationOverride?.latitude ?? sign?.latitude ?? parkingSearchCenter?.latitude ?? location?.latitude,
+        longitude: locationOverride?.longitude ?? sign?.longitude ?? parkingSearchCenter?.longitude ?? location?.longitude,
+      };
+      if (!Number.isFinite(parkedLocation.latitude) || !Number.isFinite(parkedLocation.longitude)) {
+        setActionError('Parking location unavailable.');
+        return;
+      }
+      const parking = { parkedAt, location: parkedLocation, sign };
+      // A null sign ID means the user chose a location without associating a parking sign.
+      await saveCurrentParking(getToken, {
+        carId: car.id,
+        location: parkedLocation,
+        signId: sign?.id ?? null,
+      });
+      setParkingState(previous => ({
+        ...previous,
+        cars: previous.cars.map(candidate => (
+          candidate.id === car.id ? { ...candidate, parking } : candidate
+        )),
+        activeParking: { carId: car.id, ...parking },
+      }));
+      setHasChosenCar(false);
+      closeCarPicker();
+      onParkingPanelHeightChange(0);
+      onParkedCarsChange?.(parkingState.cars.map(candidate => (
+        candidate.id === car.id ? { ...candidate, parking } : candidate
+      )).filter(candidate => candidate.parking));
+      onParkingModeChange(false);
+      onParkingSignSelect(null);
+      onPickingParkingLocationChange(false);
+      onSelectedParkingLocationChange(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Parking spot could not be saved.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const cancelParking = () => {
+    onParkingModeChange(false);
+    onParkingPanelHeightChange(0);
+    onParkingSignSelect(null);
+    closeCarPicker();
+    setActionError(null);
+    onPickingParkingLocationChange(false);
+    onSelectedParkingLocationChange(null);
+  };
+
+  const chooseCar = async car => {
+    if (isSaving) {
+      return;
+    }
+
+    setActionError(null);
+    setIsSaving(true);
+    try {
+      await selectCarForParking(car, location);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Car selection could not be saved.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const selectCarForParking = useCallback(async (car, searchOrigin, originType = 'person') => {
+    if (car.id !== parkingState?.selectedCarId) {
+      await selectParkingCar(getToken, car.id);
+      setParkingState(previous => ({ ...previous, selectedCarId: car.id }));
+    }
+    setHasChosenCar(true);
+    closeCarPicker();
+    await startParking(
+      searchOrigin,
+      originType,
+      originType === 'car' ? `${getCarName(car)} parked area` : 'Your location',
+    );
+  }, [closeCarPicker, getToken, parkingState?.selectedCarId, startParking]);
+
+  useEffect(() => {
+    if (!selectedParkedCarId) {
+      return;
+    }
+
+    const car = parkingState?.cars.find(candidate => candidate.id === selectedParkedCarId);
+    onParkedCarSelectionHandled?.(null);
+    void Promise.resolve().then(async () => {
+      if (!car?.parking?.location) {
+        throw new Error('The saved parking location for this car is unavailable.');
+      }
+
+      setActionError(null);
+      setIsSaving(true);
+      try {
+        await selectCarForParking(car, car.parking.location, 'car');
+      } finally {
+        setIsSaving(false);
+      }
+    }).catch(error => {
+      setActionError(error instanceof Error ? error.message : 'Car selection could not be saved.');
+    });
+  }, [onParkedCarSelectionHandled, parkingState, selectCarForParking, selectedParkedCarId]);
+
+  if (!parkingState && !loadError) {
+    return (
+      <View style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
+        <ActivityIndicator accessibilityLabel="Loading parking information" />
+      </View>
+    );
+  }
+
+  return isParkingMode ? (
+    <View
+      onLayout={event => onParkingPanelHeightChange(event.nativeEvent.layout.height)}
+      style={[styles.panel, { bottom: insets.bottom + 12 }]}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+      >
+        {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
+            <View style={[styles.row, styles.parkingHeader]}>
+              <View style={styles.parkingTitleGroup}>
+                <Text style={styles.heading}>Choose a spot</Text>
+                <Text numberOfLines={1} style={styles.mutedText}>
+                  Near {parkingOrigin?.label || 'your location'}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityLabel="Cancel parking"
+                accessibilityRole="button"
+                onPress={cancelParking}
+                hitSlop={10}
+                style={styles.cancelButton}
+              >
+                <Text style={styles.cancelButtonText}>×</Text>
+              </Pressable>
+            </View>
+            <View style={styles.signLegend}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, styles.noParkingDot]} />
+                <Text style={styles.legendText}>No parking</Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, styles.noStandingDot]} />
+                <Text style={styles.legendText}>No standing</Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, styles.otherSignDot]} />
+                <Text style={styles.legendText}>Other</Text>
+              </View>
+            </View>
+            {isPickingParkingLocation ? (
+              <View style={styles.mapPickingHeader}>
+                <Text style={[styles.mutedText, styles.mapPickingHint]}>
+                  Tap the map where you parked, then confirm the location.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    onPickingParkingLocationChange(false);
+                    onSelectedParkingLocationChange(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.backToSignsButton,
+                    pressed && styles.backToSignsButtonPressed,
+                  ]}
+                >
+                  <Text style={styles.backToSignsButtonText}>Back to parking signs</Text>
+                </Pressable>
+              </View>
+            ) : parkingSearchCenter?.zoom < minimumParkingSearchZoom ? (
+              <Text style={styles.mutedText}>Zoom in to load parking signs</Text>
+            ) : null}
+            {selectedParkingSign ? (
+              <View style={styles.selectedSign}>
+                <View style={styles.row}>
+                  <Pressable
+                    accessibilityLabel="Back to parking options"
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      onParkingSignSelect(null);
+                      setActionError(null);
+                    }}
+                    style={styles.signBackButton}
+                  >
+                    <Text style={styles.signBackButtonText}>‹</Text>
+                  </Pressable>
+                  <View style={styles.signDetails}>
+                    <Text style={styles.signStreet}>{selectedParkingSign.street}</Text>
+                    {sideNames[selectedParkingSign.sideOfStreet] ? (
+                      <Text style={styles.mutedText}>{sideNames[selectedParkingSign.sideOfStreet]}</Text>
+                    ) : null}
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSaving || isLoadingSign || Boolean(selectedParkingSign.detailsError)}
+                    onPress={() => void finishParking(selectedParkingSign)}
+                    style={[
+                      styles.primaryButton,
+                      (isSaving || isLoadingSign || Boolean(selectedParkingSign.detailsError)) && styles.disabledButton,
+                    ]}
+                  >
+                    <Text style={styles.primaryButtonText}>
+                      {isSaving
+                        ? 'Saving'
+                        : isLoadingSign
+                          ? 'Loading rules'
+                          : selectedParkingSign.detailsError
+                            ? 'Rules unavailable'
+                            : 'Save'}
+                    </Text>
+                  </Pressable>
+                </View>
+                {isLoadingSign ? (
+                  <View style={styles.searchingRow}>
+                    <ActivityIndicator size="small" />
+                    <Text style={styles.mutedText}>Loading sign rules</Text>
+                  </View>
+                ) : null}
+                {selectedParkingSign.signs?.length ? (
+                  <View style={styles.signRules}>
+                    <Text style={styles.signRulesHeading}>
+                      Sign rules · {selectedParkingSign.signs.length}
+                    </Text>
+                    <ScrollView
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator
+                      style={styles.signRulesScroll}
+                    >
+                      {selectedParkingSign.signs.map((sign, index) => (
+                        <View key={`${sign.id}-${index}`} style={styles.signRule}>
+                          <Text style={styles.signRuleNumber}>{index + 1}</Text>
+                          <Text selectable style={styles.signRuleText}>
+                            {sign.description || sign.code}
+                          </Text>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              disabled={isSaving || !location}
+              onPress={() => void finishParking(null, location)}
+              style={({ pressed }) => [
+                styles.locationOption,
+                styles.currentLocationOption,
+                pressed && styles.currentLocationOptionPressed,
+                (isSaving || !location) && styles.disabledButton,
+              ]}
+            >
+              <View style={[styles.locationOptionIcon, styles.currentLocationIcon]}>
+                <Text style={styles.currentLocationIconText}>◎</Text>
+              </View>
+              <View style={styles.locationOptionCopy}>
+                <Text style={styles.currentLocationTitle}>Park at my location</Text>
+                <Text style={styles.currentLocationSubtitle}>Use your current position</Text>
+              </View>
+              <Text style={styles.currentLocationArrow}>›</Text>
+            </Pressable>
+            {selectedParkingLocation ? (
+              <View style={styles.manualParkingChoice}>
+                <View style={styles.selectedLocationSummary}>
+                  <View style={styles.selectedLocationIcon}>
+                    <Text style={styles.selectedLocationIconText}>⌖</Text>
+                  </View>
+                  <View style={styles.locationOptionCopy}>
+                    <Text style={styles.selectedLocationTitle}>Map location selected</Text>
+                    <Text style={styles.mutedText}>Ready to save this parking spot</Text>
+                  </View>
+                </View>
+                <View style={[styles.row, styles.manualParkingActions]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSaving}
+                    onPress={() => {
+                      onSelectedParkingLocationChange(null);
+                      onPickingParkingLocationChange(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.changeLocationButton,
+                      pressed && styles.changeLocationButtonPressed,
+                      isSaving && styles.disabledButton,
+                    ]}
+                  >
+                    <Text style={styles.changeLocationButtonText}>Change</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSaving}
+                    onPress={() => void finishParking(null, selectedParkingLocation)}
+                    style={({ pressed }) => [
+                      styles.confirmParkingButton,
+                      pressed && styles.confirmParkingButtonPressed,
+                      isSaving && styles.disabledButton,
+                    ]}
+                  >
+                    <Text style={styles.primaryButtonText}>{isSaving ? 'Saving…' : 'Park here'}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSaving}
+                onPress={() => {
+                  onSelectedParkingLocationChange(null);
+                  onPickingParkingLocationChange(true);
+                  onParkingSignSelect(null);
+                }}
+                style={({ pressed }) => [
+                  styles.locationOption,
+                  styles.mapLocationOption,
+                  isPickingParkingLocation && styles.mapLocationOptionActive,
+                  pressed && styles.mapLocationOptionPressed,
+                  isSaving && styles.disabledButton,
+                ]}
+              >
+                <View style={[styles.locationOptionIcon, styles.mapLocationIcon]}>
+                  <Text style={styles.mapLocationIconText}>⌖</Text>
+                </View>
+                <View style={styles.locationOptionCopy}>
+                  <Text style={styles.mapLocationTitle}>
+                    {isPickingParkingLocation ? 'Tap the map to choose' : 'Choose on the map'}
+                  </Text>
+                  <Text style={styles.mapLocationSubtitle}>
+                    {isPickingParkingLocation ? 'Select where you parked' : 'Pick a different spot'}
+                  </Text>
+                </View>
+                <Text style={styles.mapLocationArrow}>›</Text>
+              </Pressable>
+            )}
+            {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
+      </ScrollView>
+    </View>
+  ) : (
+    <View style={[styles.collapsedPanel, { bottom: insets.bottom + 12 }]}>
+      {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
+      <View style={styles.collapsedContent}>
+            <Animated.View
+              pointerEvents={isCarPickerOpen ? 'auto' : 'none'}
+              style={[
+                styles.carPicker,
+                {
+                  height: pickerHeight,
+                  opacity: pickerHeight.interpolate({
+                    inputRange: [0, Math.min(32, maxPickerHeight)],
+                    outputRange: [0, 1],
+                    extrapolate: 'clamp',
+                  }),
+                },
+              ]}
+            >
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                style={styles.carListScroll}
+                contentContainerStyle={styles.carPickerContent}
+              >
+                {cars.length ? cars.map(car => (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isSaving}
+                    key={car.id}
+                    onPress={() => void chooseCar(car)}
+                    style={({ pressed }) => [styles.carOption, pressed && styles.carOptionPressed]}
+                  >
+                    {car.imagePath && imageToken ? (
+                      <Image
+                        accessibilityLabel={`${getCarName(car)} photo`}
+                        source={getCarImageSource(car, imageToken)}
+                        style={styles.carImage}
+                      />
+                    ) : (
+                      <View style={[styles.carImage, styles.carImagePlaceholder]}>
+                        <Image
+                          accessibilityLabel="Car illustration"
+                          resizeMode="contain"
+                          source={carPlaceholderImage}
+                          style={styles.carPlaceholderImage}
+                        />
+                      </View>
+                    )}
+                    <Text numberOfLines={1} style={styles.carOptionName}>{getCarName(car)}</Text>
+                    {car.id === parkingState?.selectedCarId ? (
+                      <Text style={styles.selectedCheck}>✓</Text>
+                    ) : null}
+                  </Pressable>
+                )) : (
+                  <View style={styles.emptyCars}>
+                    <Text style={styles.mutedText}>No cars yet</Text>
+                    <Pressable accessibilityRole="button" onPress={onOpenProfile}>
+                      <Text style={styles.addCarText}>＋ Add car</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </ScrollView>
+            </Animated.View>
+            <View style={[styles.row, styles.collapsedRow]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
+                accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving }}
+                disabled={isSaving}
+                onPress={() => {
+                  setActionError(null);
+                  setIsCarPickerOpen(open => !open);
+                }}
+                style={({ pressed }) => [
+                  styles.parkButton,
+                  isSaving && styles.disabledButton,
+                  pressed && styles.pressedButton,
+                ]}
+              >
+                <Text numberOfLines={1} style={styles.primaryButtonText}>
+                  {hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
+                </Text>
+              </Pressable>
+            </View>
+            {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignSelf: 'center',
+    maxWidth: 480,
+    maxHeight: '34%',
+    borderRadius: 20,
+    backgroundColor: '#ffffff',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  collapsedPanel: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+  },
+  collapsedContent: {
+    alignItems: 'center',
+    padding: 0,
+    gap: 8,
+  },
+  loadingPanel: {
+    alignItems: 'center',
+    padding: 16,
+  },
+  scroll: {
+    flexGrow: 0,
+  },
+  content: {
+    padding: 14,
+    gap: 10,
+  },
+  parkingHeader: {
+    justifyContent: 'space-between',
+  },
+  parkingTitleGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  signLegend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 2,
+  },
+  mapPickingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mapPickingHint: {
+    flex: 1,
+  },
+  backToSignsButton: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#eff6ff',
+  },
+  backToSignsButtonPressed: {
+    backgroundColor: '#dbeafe',
+  },
+  backToSignsButtonText: {
+    color: '#1d4ed8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  noParkingDot: {
+    backgroundColor: '#eab308',
+  },
+  noStandingDot: {
+    backgroundColor: '#dc2626',
+  },
+  otherSignDot: {
+    backgroundColor: '#2563eb',
+  },
+  legendText: {
+    color: '#6b7280',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  cancelButton: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 17,
+    backgroundColor: '#f3f4f6',
+  },
+  cancelButtonText: {
+    color: '#4b5563',
+    fontSize: 24,
+    fontWeight: '400',
+    lineHeight: 26,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  collapsedRow: {
+    width: '100%',
+    justifyContent: 'center',
+  },
+  carImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    backgroundColor: '#e5e7eb',
+  },
+  carPicker: {
+    width: '100%',
+    maxWidth: 320,
+    overflow: 'hidden',
+    borderRadius: 18,
+    backgroundColor: '#ffffff',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  carPickerContent: {
+    padding: 8,
+  },
+  carListScroll: {
+    flex: 1,
+  },
+  carOption: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  carOptionPressed: {
+    backgroundColor: '#eff6ff',
+  },
+  carImagePlaceholder: {
+    width: 64,
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#eef2f7',
+  },
+  carPlaceholderImage: {
+    width: 62,
+    height: 52,
+    tintColor: '#334155',
+  },
+  carOptionName: {
+    flex: 1,
+    color: '#111827',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  selectedCheck: {
+    color: '#2563eb',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  emptyCars: {
+    minHeight: 80,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+  },
+  addCarText: {
+    color: '#2563eb',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  parkButton: {
+    minWidth: 190,
+    minHeight: 56,
+    maxWidth: 320,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 18,
+    borderRadius: 28,
+    backgroundColor: '#2563eb',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  parkButtonImage: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  heading: {
+    color: '#111827',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  mutedText: {
+    color: '#6b7280',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  primaryButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 76,
+    minHeight: 42,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    backgroundColor: '#2563eb',
+  },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pressedButton: {
+    backgroundColor: '#1d4ed8',
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+  cancelText: {
+    color: '#4b5563',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  selectedSign: {
+    gap: 6,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#d1d5db',
+  },
+  signDetails: {
+    flex: 1,
+    gap: 2,
+  },
+  signBackButton: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#f3f4f6',
+  },
+  signBackButtonText: {
+    color: '#374151',
+    fontSize: 28,
+    lineHeight: 30,
+    marginTop: -3,
+  },
+  signStreet: {
+    color: '#111827',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  signRules: {
+    gap: 6,
+    paddingTop: 2,
+  },
+  signRulesScroll: {
+    maxHeight: 150,
+  },
+  signRulesHeading: {
+    color: '#6b7280',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  signRule: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: '#f9fafb',
+  },
+  signRuleNumber: {
+    minWidth: 18,
+    color: '#2563eb',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  signRuleText: {
+    flex: 1,
+    color: '#374151',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  locationOption: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 16,
+  },
+  currentLocationOption: {
+    backgroundColor: '#2563eb',
+    shadowColor: '#1e40af',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  currentLocationOptionPressed: {
+    backgroundColor: '#1d4ed8',
+  },
+  locationOptionIcon: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  currentLocationIcon: {
+    backgroundColor: 'rgba(255, 255, 255, 0.17)',
+  },
+  currentLocationIconText: {
+    color: '#ffffff',
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  locationOptionCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  currentLocationTitle: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  currentLocationSubtitle: {
+    color: '#dbeafe',
+    fontSize: 12,
+  },
+  currentLocationArrow: {
+    color: '#ffffff',
+    fontSize: 24,
+    lineHeight: 26,
+  },
+  mapLocationOption: {
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    backgroundColor: '#eff6ff',
+  },
+  mapLocationOptionActive: {
+    borderColor: '#2563eb',
+    backgroundColor: '#dbeafe',
+  },
+  mapLocationOptionPressed: {
+    backgroundColor: '#dbeafe',
+  },
+  mapLocationIcon: {
+    backgroundColor: '#dbeafe',
+  },
+  mapLocationIconText: {
+    color: '#1d4ed8',
+    fontSize: 23,
+    lineHeight: 27,
+  },
+  mapLocationTitle: {
+    color: '#1e3a8a',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  mapLocationSubtitle: {
+    color: '#4b5563',
+    fontSize: 12,
+  },
+  mapLocationArrow: {
+    color: '#2563eb',
+    fontSize: 24,
+    lineHeight: 26,
+  },
+  manualParkingChoice: {
+    gap: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    borderRadius: 16,
+    backgroundColor: '#f8fbff',
+  },
+  selectedLocationSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  selectedLocationIcon: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#dbeafe',
+  },
+  selectedLocationIconText: {
+    color: '#1d4ed8',
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  selectedLocationTitle: {
+    color: '#111827',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  manualParkingActions: {
+    gap: 8,
+  },
+  changeLocationButton: {
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: '#e5e7eb',
+  },
+  changeLocationButtonPressed: {
+    backgroundColor: '#d1d5db',
+  },
+  changeLocationButtonText: {
+    color: '#374151',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  confirmParkingButton: {
+    flex: 1,
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#2563eb',
+  },
+  confirmParkingButtonPressed: {
+    backgroundColor: '#1d4ed8',
+  },
+  searchingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  errorText: {
+    color: '#b91c1c',
+    fontSize: 12,
+  },
+});
