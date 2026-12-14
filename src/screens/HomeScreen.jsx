@@ -1,16 +1,17 @@
 import { useAuth, useUser } from '@clerk/expo';
 import { AuthView } from '@clerk/expo/native-components';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
 import useMapViewport from '../hooks/useMapViewport';
 import useParkedCars from '../hooks/useParkedCars';
-import ClerkProfileSettings from './ClerkProfileSettings';
+import AccountScreen from './AccountScreen';
+import ProfilePhoto from '../components/ProfilePhoto';
 import ProfileScreen from './ProfileScreen';
 
-const carIcon = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
+import CarIcon from '../components/CarIcon';
 
 export default function HomeScreen() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth({ treatPendingAsSignedOut: false });
@@ -29,7 +30,7 @@ export default function HomeScreen() {
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
   const [isCarsOpen, setIsCarsOpen] = useState(false);
-  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [accountPage, setAccountPage] = useState(null);
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -49,6 +50,9 @@ export default function HomeScreen() {
     removeParkedCar(carId);
     setParkingStateVersion(version => version + 1);
   }, [removeParkedCar]);
+  const handleCarSaved = useCallback(() => {
+    setParkingStateVersion(version => version + 1);
+  }, []);
 
   if (!isLoaded) {
     return (
@@ -129,15 +133,11 @@ export default function HomeScreen() {
         onPress={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setIsAccountOpen(true);
+          setAccountPage('profile');
         }}
         style={[styles.profileButton, { top: insets.top + 10 }]}
       >
-        {user?.imageUrl ? (
-          <Image accessibilityLabel="Your profile photo" source={{ uri: user.imageUrl }} style={styles.profileImage} />
-        ) : (
-          <Text style={styles.profileButtonText}>{user?.fullName?.slice(0, 1) || '◉'}</Text>
-        )}
+        <ProfilePhoto user={user} size={40} />
       </Pressable>
       <Pressable
         accessibilityLabel="Open cars"
@@ -149,17 +149,9 @@ export default function HomeScreen() {
         }}
         style={[styles.carsButton, { top: insets.top + 62 }]}
       >
-        <Image accessibilityLabel="Cars" resizeMode="contain" source={carIcon} style={styles.carsButtonImage} />
+        <CarIcon color="Black" size={32} />
       </Pressable>
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setIsAccountOpen(false)}
-        presentationStyle="fullScreen"
-        visible={isAccountOpen}
-      >
-        {/* Keep LocationMap mounted behind profile screens so closing one preserves its camera. */}
-        <ClerkProfileSettings onBack={() => setIsAccountOpen(false)} />
-      </Modal>
+      <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
       <Modal
         animationType="slide"
         onRequestClose={() => setIsCarsOpen(false)}
@@ -171,6 +163,7 @@ export default function HomeScreen() {
           getToken={getToken}
           onBack={() => setIsCarsOpen(false)}
           onCarDeleted={handleCarDeleted}
+          onCarSaved={handleCarSaved}
         />
       </Modal>
     </View>
@@ -196,16 +189,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
-  profileButtonText: {
-    color: '#1d4ed8',
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  profileImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-  },
   carsButton: {
     position: 'absolute',
     right: 16,
@@ -220,11 +203,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 6,
     elevation: 4,
-  },
-  carsButtonImage: {
-    width: 42,
-    height: 36,
-    tintColor: '#334155',
   },
   loading: {
     flex: 1,
