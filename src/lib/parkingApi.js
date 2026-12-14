@@ -63,48 +63,24 @@ export function loadParkingState(getToken) {
   return request(getToken, "/api/parking-state", { timeout: 10000 });
 }
 
-export async function createCar(getToken, car, imageAsset) {
+export async function createCar(getToken, car) {
   const payload = await request(getToken, "/api/cars", {
     method: "POST",
-    body: createCarFormData(car, imageAsset),
+    body: JSON.stringify(car),
   });
   return payload.car;
 }
 
-export async function updateCar(getToken, carId, car, imageAsset) {
+export async function updateCar(getToken, carId, car) {
   const payload = await request(getToken, `/api/cars/${carId}`, {
     method: "PATCH",
-    body: createCarFormData(car, imageAsset),
+    body: JSON.stringify(car),
   });
   return payload.car;
 }
 
 export function deleteCar(getToken, carId) {
   return request(getToken, `/api/cars/${carId}`, { method: "DELETE" });
-}
-
-function createCarFormData(car, imageAsset) {
-  const body = new FormData();
-  for (const [key, value] of Object.entries(car)) {
-    body.append(key, value);
-  }
-  if (imageAsset) {
-    // Web provides a File while native image pickers provide a local URI and MIME metadata.
-    if (imageAsset.file) {
-      body.append("image", imageAsset.file);
-    } else {
-      body.append("image", {
-        uri: imageAsset.uri,
-        name: imageAsset.fileName || "car-photo.jpg",
-        type: imageAsset.mimeType || "image/jpeg",
-      });
-    }
-  }
-  return body;
-}
-
-export function getCarImageUrl(imagePath) {
-  return imagePath ? `${getApiBaseUrl()}${imagePath}` : null;
 }
 
 export function selectParkingCar(getToken, carId) {

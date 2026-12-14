@@ -1,8 +1,10 @@
+import CarIcon, { CarColorPicker } from '../components/CarIcon';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,19 +12,37 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createCar,
   deleteCar as deleteCarRequest,
-  getCarImageUrl,
   loadParkingState,
   selectParkingCar,
   updateCar,
 } from '../lib/parkingApi';
 
-const carPlaceholderImage = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
-const emptyCar = { name: '', make: '', model: '', color: '' };
+const emptyCar = { name: '', make: '', model: '', color: 'Blue' };
+const placeholderColor = '#6b7280';
+const carFormSections = [
+  {
+    title: 'Car details',
+    fields: [
+      { key: 'name', label: 'Nickname', hint: 'e.g., Scarlett', accessibilityLabel: 'Car nickname, required' },
+    ],
+  },
+  {
+    title: 'Vehicle',
+    includesColor: true,
+    fields: [
+      { key: 'make', label: 'Make', hint: 'e.g., Honda', accessibilityLabel: 'Car make' },
+      { key: 'model', label: 'Model', hint: 'e.g., Civic', accessibilityLabel: 'Car model' },
+    ],
+  },
+];
+
+function nicknameKey(value) {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 function PencilIcon() {
   return (
@@ -47,7 +67,7 @@ function TrashIcon() {
   );
 }
 
-export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }) {
+export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted, onCarSaved }) {
   const insets = useSafeAreaInsets();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -56,8 +76,6 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
   const [formCar, setFormCar] = useState(null);
   const [editingCarId, setEditingCarId] = useState(null);
   const [pendingDeleteCarId, setPendingDeleteCarId] = useState(null);
-  const [photo, setPhoto] = useState(null);
-  const [imageToken, setImageToken] = useState(null);
   const getTokenRef = useRef(getToken);
 
   useEffect(() => {
@@ -81,34 +99,14 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
     };
   }, [userId]);
 
-  useEffect(() => {
-    if (!parkingState?.cars.some(car => car.imagePath)) {
-      return undefined;
-    }
-
-    let isMounted = true;
-    getTokenRef.current().then(token => {
-      if (isMounted) {
-        setImageToken(token);
-      }
-    }).catch(error => {
-      if (isMounted) {
-        setActionError(error instanceof Error ? error.message : 'Car photos could not be loaded.');
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [parkingState?.cars]);
-
   const updateForm = (key, value) => {
+    setActionError(null);
     setFormCar(previous => ({ ...previous, [key]: value }));
   };
 
   const beginAdd = () => {
     setEditingCarId(null);
     setFormCar(emptyCar);
-    setPhoto(null);
     setActionError(null);
   };
 
@@ -118,36 +116,18 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
       name: car.name,
       make: car.make,
       model: car.model,
-      color: car.color || '',
+      color: car.color || 'Blue',
     });
-    setPhoto(null);
     setActionError(null);
   };
 
-  const choosePhoto = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setActionError('Photo library access was not granted.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-      });
-      if (!result.canceled) {
-        setPhoto(result.assets[0]);
-        setActionError(null);
-      }
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Photo could not be selected.');
-    }
-  };
+  const nickname = nicknameKey(formCar?.name || '');
+  const duplicate = nickname && parkingState?.cars.some(car =>
+    car.id !== editingCarId && nicknameKey(car.name || '') === nickname);
+  const canSave = Boolean(nickname && !duplicate && formCar.make.trim() && formCar.model.trim() && !isSaving);
 
   const saveCar = async () => {
-    if (!formCar || !formCar.make.trim() || !formCar.model.trim() || isSaving) {
+    if (!canSave) {
       return;
     }
 
@@ -155,19 +135,13 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
     setActionError(null);
     try {
       // Reuse the same form for create and edit; the API returns the persisted car in both cases.
+      const fields = {
+        name: formCar.name.trim(), make: formCar.make.trim(),
+        model: formCar.model.trim(), color: formCar.color.trim(),
+      };
       const car = editingCarId
-        ? await updateCar(getToken, editingCarId, {
-            name: formCar.name.trim(),
-            make: formCar.make.trim(),
-            model: formCar.model.trim(),
-            color: formCar.color.trim(),
-          }, photo)
-        : await createCar(getToken, {
-            name: formCar.name.trim(),
-            make: formCar.make.trim(),
-            model: formCar.model.trim(),
-            color: formCar.color.trim(),
-          }, photo);
+        ? await updateCar(getToken, editingCarId, fields)
+        : await createCar(getToken, fields);
 
       setParkingState(previous => ({
         ...previous,
@@ -176,9 +150,9 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
           : [...previous.cars, car],
         selectedCarId: editingCarId ? previous.selectedCarId : car.id,
       }));
+      onCarSaved?.();
       setFormCar(null);
       setEditingCarId(null);
-      setPhoto(null);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Car could not be saved.');
     } finally {
@@ -242,6 +216,81 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
     );
   }
 
+  if (formCar) {
+    return (
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}
+      >
+        <View style={[styles.header, styles.formWidth]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to cars"
+            disabled={isSaving}
+            onPress={() => {
+              setFormCar(null);
+              setActionError(null);
+            }}
+            style={styles.formBackButton}
+          >
+            <Text style={styles.back}>‹</Text>
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title}>{editingCarId ? 'Edit car' : 'Add car'}</Text>
+        </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, styles.formWidth]}
+        >
+          {carFormSections.map(section => (
+            <View key={section.title} style={styles.formSection}>
+              <Text accessibilityRole="header" style={styles.formSectionTitle}>{section.title}</Text>
+              <View style={styles.formFieldRow}>
+                {section.fields.map(field => (
+                  <View key={field.key} style={styles.formField}>
+                    <Text style={styles.formFieldLabel}>{field.label}</Text>
+                    <TextInput
+                      accessibilityLabel={field.accessibilityLabel}
+                      maxLength={100}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      editable={!isSaving}
+                      onChangeText={value => updateForm(field.key, value)}
+                      placeholder={field.hint}
+                      placeholderTextColor={placeholderColor}
+                      style={styles.input}
+                      value={formCar[field.key]}
+                    />
+                  </View>
+                ))}
+              </View>
+              {section.fields[0].key === 'name' && (
+                duplicate ? (
+                  <Text accessibilityRole="alert" style={styles.error}>You already have a car with that nickname. Choose another.</Text>
+                ) : (
+                  <Text style={styles.carMeta}>Required. Give each car a different nickname.</Text>
+                )
+              )}
+              {section.includesColor ? (
+                <CarColorPicker value={formCar.color} disabled={isSaving} onChange={color => updateForm('color', color)} />
+              ) : null}
+            </View>
+          ))}
+        </ScrollView>
+        <View style={[styles.formActions, styles.formWidth]}>
+          {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canSave}
+            onPress={() => void saveCar()}
+            style={({ pressed }) => [styles.saveButton, !canSave && styles.disabled, pressed && styles.saveButtonPressed]}
+          >
+            <Text style={styles.saveText}>{isSaving ? 'Saving…' : editingCarId ? 'Save changes' : 'Add car'}</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    );
+  }
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.header}>
@@ -256,31 +305,11 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {parkingState ? (
             <>
-          {!formCar ? (
-            <>
               {parkingState.cars.map(car => {
                 const isSelected = car.id === parkingState.selectedCarId;
                 return (
                   <View key={car.id} style={[styles.carCard, isSelected && styles.carCardSelected]}>
-                    {car.imagePath && imageToken ? (
-                      <Image
-                        accessibilityLabel={`${car.name} photo`}
-                        source={{
-                          uri: getCarImageUrl(car.imagePath),
-                          headers: { Authorization: `Bearer ${imageToken}` },
-                        }}
-                        style={styles.carImage}
-                      />
-                    ) : (
-                      <View style={[styles.carImage, styles.imagePlaceholder]}>
-                        <Image
-                          accessibilityLabel="Car illustration"
-                          resizeMode="contain"
-                          source={carPlaceholderImage}
-                          style={styles.carPlaceholderImage}
-                        />
-                      </View>
-                    )}
+                    <CarIcon color={car.color} size={52} />
                     <Pressable
                       accessibilityRole="radio"
                       accessibilityState={{ checked: isSelected }}
@@ -322,63 +351,7 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }
               <Pressable accessibilityRole="button" onPress={beginAdd} style={styles.addButton}>
                 <Text style={styles.addText}>＋ Add car</Text>
               </Pressable>
-            </>
-          ) : (
-            <View style={styles.form}>
-              <Text style={styles.formTitle}>{editingCarId ? 'Edit car' : 'Add car'}</Text>
-              <TextInput
-                accessibilityLabel="Car name"
-                autoCapitalize="words"
-                onChangeText={value => updateForm('name', value)}
-                placeholder="Name"
-                style={styles.input}
-                value={formCar.name}
-              />
-              <TextInput
-                accessibilityLabel="Car make"
-                autoCapitalize="words"
-                onChangeText={value => updateForm('make', value)}
-                placeholder="Make"
-                style={styles.input}
-                value={formCar.make}
-              />
-              <TextInput
-                accessibilityLabel="Car model"
-                autoCapitalize="words"
-                onChangeText={value => updateForm('model', value)}
-                placeholder="Model"
-                style={styles.input}
-                value={formCar.model}
-              />
-              <TextInput
-                accessibilityLabel="Car color"
-                autoCapitalize="words"
-                onChangeText={value => updateForm('color', value)}
-                placeholder="Color"
-                style={styles.input}
-                value={formCar.color}
-              />
-              <Pressable accessibilityRole="button" onPress={() => void choosePhoto()} style={styles.photoButton}>
-                <Text style={styles.editText}>{photo ? 'Change photo' : 'Car photo'}</Text>
-              </Pressable>
-              {photo ? <Image source={{ uri: photo.uri }} style={styles.photoPreview} /> : null}
               {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
-              <View style={styles.formActions}>
-                <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => setFormCar(null)} style={styles.cancelButton}>
-                  <Text style={styles.editText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!formCar.make.trim() || !formCar.model.trim() || isSaving}
-                  onPress={() => void saveCar()}
-                  style={[styles.saveButton, (!formCar.make.trim() || !formCar.model.trim() || isSaving) && styles.disabled]}
-                >
-                  <Text style={styles.saveText}>{isSaving ? 'Saving…' : 'Save'}</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
-          {!formCar && actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
             </>
           ) : null}
       </ScrollView>
@@ -491,24 +464,6 @@ const styles = StyleSheet.create({
   },
   carCardSelected: {
     borderColor: '#93c5fd',
-  },
-  carImage: {
-    width: 84,
-    height: 84,
-    borderRadius: 12,
-    backgroundColor: '#e5e7eb',
-  },
-  imagePlaceholder: {
-    width: 84,
-    height: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#eef2f7',
-  },
-  carPlaceholderImage: {
-    width: 82,
-    height: 68,
-    tintColor: '#334155',
   },
   carInfo: {
     flex: 1,
@@ -700,16 +655,46 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-  form: {
-    gap: 12,
+  formWidth: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 480,
+  },
+  formBackButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: '#e2e8f0',
+  },
+  formSection: {
+    gap: 14,
     padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     borderRadius: 18,
     backgroundColor: '#ffffff',
   },
-  formTitle: {
+  formSectionTitle: {
     color: '#111827',
-    fontSize: 19,
+    fontSize: 16,
     fontWeight: '700',
+  },
+  formFieldRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  formField: {
+    flexBasis: 124,
+    flexGrow: 1,
+    gap: 6,
+  },
+  formFieldLabel: {
+    color: '#334155',
+    fontSize: 14,
+    fontWeight: '600',
   },
   input: {
     minHeight: 48,
@@ -721,38 +706,28 @@ const styles = StyleSheet.create({
     color: '#111827',
     fontSize: 15,
   },
-  photoButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 8,
-  },
-  photoPreview: {
-    width: 120,
-    height: 90,
-    borderRadius: 12,
-    backgroundColor: '#e5e7eb',
-  },
   formActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 4,
-  },
-  cancelButton: {
-    padding: 12,
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
   },
   saveButton: {
-    minWidth: 88,
-    minHeight: 44,
+    minHeight: 52,
+    padding: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: '#2563eb',
   },
+  saveButtonPressed: {
+    backgroundColor: '#1d4ed8',
+  },
   saveText: {
     color: '#ffffff',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   disabled: {
     opacity: 0.5,
