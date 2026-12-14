@@ -7,7 +7,9 @@ function carName(car) {
   return car.name || [car.make, car.model].filter(Boolean).join(' ') || 'Parked car';
 }
 
-export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onNoteSave, onCarSelect, onClose }) {
+export default function FindParkedCar({
+  cars, carId, isSaving, isCached, onRetry, onCarMoved, onNoteSave, onCarSelect, onClose,
+}) {
   const [directionsErrorCarId, setDirectionsErrorCarId] = useState(null);
   const [confirmingSpotId, setConfirmingSpotId] = useState(null);
   const [moveError, setMoveError] = useState(null);
@@ -65,11 +67,19 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onNot
           <Text style={styles.carName}>{carName(car)}</Text>
           {savedTime ? <Text style={styles.detail}>Parked {savedTime}</Text> : null}
           {sign?.street ? <Text style={styles.detail}>{sign.street}</Text> : null}
+          {isCached ? (
+            <Text style={styles.detail}>Saved offline · {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}</Text>
+          ) : null}
         </View>
         <Pressable accessibilityRole="button" disabled={isSaving} onPress={onClose} style={styles.close}>
           <Text style={styles.closeLabel}>Close</Text>
         </Pressable>
       </View>
+      {isCached && onRetry ? (
+        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.close}>
+          <Text style={styles.closeLabel}>Refresh saved spots</Text>
+        </Pressable>
+      ) : null}
       {cars.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carList}>
           {cars.map(candidate => (
@@ -119,7 +129,7 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onNot
       ) : (
         <View style={styles.noteEditor}>
           {note ? <Text style={styles.detail}>{note}</Text> : null}
-          {spotId ? (
+          {spotId && !isCached ? (
             <Pressable
               accessibilityRole="button" disabled={isSaving}
               onPress={() => {
@@ -145,7 +155,7 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onNot
       {directionsErrorCarId === car.id ? (
         <Text accessibilityRole="alert" style={styles.error}>Couldn’t open walking directions. Try again.</Text>
       ) : null}
-      {car.parking.id ? (
+      {car.parking.id && !isCached ? (
         <View style={styles.moveActions}>
           <Pressable
             accessibilityRole="button"

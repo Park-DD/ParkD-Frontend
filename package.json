@@ -12,6 +12,7 @@
     "expo-constants": "~58.0.15",
     "expo-dev-client": "~58.0.18",
     "expo-device": "~58.0.5",
+    "expo-file-system": "~58.0.13",
     "expo-font": "~58.0.11",
     "expo-glass-effect": "~58.0.5",
     "expo-image": "~58.0.18",
@@ -41,7 +42,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --test test/*.test.mjs"
   },
   "private": true,
   "devDependencies": {

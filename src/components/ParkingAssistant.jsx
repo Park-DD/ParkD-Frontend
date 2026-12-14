@@ -68,11 +68,13 @@ export default function ParkingAssistant({
   onOpenProfile,
   onParkedCarsChange,
   onParkingSpotCleared,
+  isCachedParking,
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  const [loadAttempts, setLoadAttempts] = useState(0);
   const [actionError, setActionError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingSign, setIsLoadingSign] = useState(false);
@@ -126,7 +128,7 @@ export default function ParkingAssistant({
     return () => {
       isMounted = false;
     };
-  }, [applyParkingState, parkingStateVersion, userId]);
+  }, [applyParkingState, loadAttempts, parkingStateVersion, userId]);
 
   useEffect(() => {
     if (!cars.some(car => car.imagePath)) {
@@ -365,7 +367,7 @@ export default function ParkingAssistant({
     }
   };
 
-  if (!parkingState && !loadError) {
+  if (!parkingState && !loadError && !parkedCars.length) {
     return (
       <View style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
         <ActivityIndicator accessibilityLabel="Loading parking information" />
@@ -383,6 +385,11 @@ export default function ParkingAssistant({
           cars={parkedCars}
           carId={focusedParkedCar.id}
           isSaving={isSaving}
+          isCached={isCachedParking}
+          onRetry={loadError ? () => {
+            setLoadError(null);
+            setLoadAttempts(attempt => attempt + 1);
+          } : undefined}
           onCarMoved={markCarMoved}
           onNoteSave={saveParkingNote}
           onCarSelect={onParkedCarSelect}
@@ -708,15 +715,15 @@ export default function ParkingAssistant({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
-                accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving }}
-                disabled={isSaving}
+                accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving || isCachedParking }}
+                disabled={isSaving || isCachedParking}
                 onPress={() => {
                   setActionError(null);
                   setIsCarPickerOpen(open => !open);
                 }}
                 style={({ pressed }) => [
                   styles.parkButton,
-                  isSaving && styles.disabledButton,
+                  (isSaving || isCachedParking) && styles.disabledButton,
                   pressed && styles.pressedButton,
                 ]}
               >

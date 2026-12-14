@@ -1,11 +1,40 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readParkedCars, serializeParkedCars } from '../lib/parkedCarSnapshot';
+import { loadParkedCars, saveParkedCars } from '../lib/parkedCarsStorage';
 
 const noParkedCars = [];
 
 export default function useParkedCars(userId) {
   const [snapshot, setSnapshot] = useState(null);
   const [selection, setSelection] = useState(null);
+  const writes = useRef(Promise.resolve());
   const parkedCars = snapshot?.userId === userId ? snapshot?.cars ?? noParkedCars : noParkedCars;
+  const isCachedParking = snapshot?.userId === userId && Boolean(snapshot?.cached);
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+    let active = true;
+    loadParkedCars(userId).then(value => {
+      if (active && value !== null) {
+        const cars = readParkedCars(value);
+        setSnapshot(current => current?.userId === userId ? current : { userId, cars, cached: true });
+      }
+    }).catch(() => {
+      // An unavailable or invalid cache can be replaced by the next successful API load.
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (userId && snapshot?.userId === userId && !snapshot.cached) {
+      const data = serializeParkedCars(snapshot.cars);
+      writes.current = writes.current.then(() => saveParkedCars(userId, data)).catch(() => {
+        // Keep the live in-memory view usable if this device cannot write the cache.
+      });
+    }
+  }, [snapshot, userId]);
 
   const setParkedCars = useCallback(cars => {
     const newestFirst = [...cars].sort((first, second) =>
@@ -31,5 +60,5 @@ export default function useParkedCars(userId) {
     return car ? { id: car.id, location: car.parking.location } : null;
   }, [parkedCars, selection, userId]);
 
-  return { parkedCars, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar };
+  return { parkedCars, isCachedParking, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar };
 }

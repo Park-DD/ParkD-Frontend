@@ -24,7 +24,7 @@ export default function HomeScreen() {
   const [parkingSearchCenter, setParkingSearchCenter] = useState(null);
   const [isPickingParkingLocation, setIsPickingParkingLocation] = useState(false);
   const [selectedParkingLocation, setSelectedParkingLocation] = useState(null);
-  const { parkedCars, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar } = useParkedCars(userId);
+  const { parkedCars, isCachedParking, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar } = useParkedCars(userId);
   const [parkingStateVersion, setParkingStateVersion] = useState(0);
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
@@ -110,6 +110,7 @@ export default function HomeScreen() {
         onParkingModeChange={setIsParkingMode}
         onParkedCarsChange={setParkedCars}
         onParkingSpotCleared={removeParkedCar}
+        isCachedParking={isCachedParking}
         onParkedCarSelect={selectParkedCar}
         onParkingSignSelect={setSelectedParkingSign}
         parkingSearchCenter={parkingSearchCenter}

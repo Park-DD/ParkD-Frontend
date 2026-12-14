@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
-import { StyleSheet, Text, View } from 'react-native';
+import { resourceCache } from '@clerk/expo/resource-cache';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HomeScreen from './src/screens/HomeScreen';
 
@@ -23,7 +24,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       {/* Keep Clerk and safe-area state above all screens, including native auth components. */}
-      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+      <ClerkProvider
+        publishableKey={publishableKey}
+        tokenCache={tokenCache}
+        __experimental_resourceCache={Platform.OS === 'web' ? undefined : resourceCache}
+      >
         <HomeScreen />
       </ClerkProvider>
     </SafeAreaProvider>

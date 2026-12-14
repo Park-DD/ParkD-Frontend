@@ -60,7 +60,7 @@ async function request(getToken, path, options = {}) {
 }
 
 export function loadParkingState(getToken) {
-  return request(getToken, "/api/parking-state");
+  return request(getToken, "/api/parking-state", { timeout: 10000 });
 }
 
 export async function createCar(getToken, car, imageAsset) {
