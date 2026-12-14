@@ -1,20 +1,24 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { openURL } from 'expo-linking';
+import { parkingNoteLimit } from '../lib/parkingApi';
 
 function carName(car) {
   return car.name || [car.make, car.model].filter(Boolean).join(' ') || 'Parked car';
 }
 
-export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onCarSelect, onClose }) {
+export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onNoteSave, onCarSelect, onClose }) {
   const [directionsErrorCarId, setDirectionsErrorCarId] = useState(null);
   const [confirmingSpotId, setConfirmingSpotId] = useState(null);
   const [moveError, setMoveError] = useState(null);
+  const [noteEditor, setNoteEditor] = useState(null);
+  const [noteError, setNoteError] = useState(null);
   const car = cars.find(candidate => candidate.id === carId);
   if (!car) {
     return null;
   }
-  const { parkedAt, location, sign } = car.parking;
+  const { id: spotId, parkedAt, location, sign, note } = car.parking;
+  const isEditingNote = noteEditor?.spotId === spotId && Boolean(noteEditor);
   const isConfirmingMove = confirmingSpotId === car.parking.id;
   const savedDate = new Date(parkedAt);
   const savedTime = Number.isNaN(savedDate.getTime())
@@ -43,8 +47,18 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onCar
     }
   };
 
+  const saveNote = async () => {
+    setNoteError(null);
+    try {
+      await onNoteSave(car, noteEditor.draft);
+      setNoteEditor(null);
+    } catch (error) {
+      setNoteError(error instanceof Error ? error.message : 'Couldn’t save the parking note.');
+    }
+  };
+
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.details}>
           <Text accessibilityRole="header" style={styles.title}>Find my car</Text>
@@ -68,6 +82,8 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onCar
                 setDirectionsErrorCarId(null);
                 setConfirmingSpotId(null);
                 setMoveError(null);
+                setNoteEditor(null);
+                setNoteError(null);
                 onCarSelect(candidate.id);
               }}
               style={[styles.carChoice, candidate.id === car.id && styles.activeChoice]}
@@ -77,6 +93,48 @@ export default function FindParkedCar({ cars, carId, isSaving, onCarMoved, onCar
           ))}
         </ScrollView>
       ) : null}
+      {isEditingNote ? (
+        <View style={styles.noteEditor}>
+          <TextInput
+            accessibilityLabel="Parking note"
+            editable={!isSaving}
+            maxLength={parkingNoteLimit}
+            placeholder="For example, Level 3, blue section"
+            value={noteEditor.draft}
+            onChangeText={draft => setNoteEditor({ spotId, draft })}
+            style={styles.noteInput}
+          />
+          <View style={styles.moveActions}>
+            <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => void saveNote()} style={styles.close}>
+              <Text style={styles.closeLabel}>Save note</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => {
+              setNoteEditor(null);
+              setNoteError(null);
+            }} style={styles.close}>
+              <Text style={styles.closeLabel}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.noteEditor}>
+          {note ? <Text style={styles.detail}>{note}</Text> : null}
+          {spotId ? (
+            <Pressable
+              accessibilityRole="button" disabled={isSaving}
+              onPress={() => {
+                setNoteError(null);
+                setConfirmingSpotId(null);
+                setNoteEditor({ spotId, draft: note || '' });
+              }}
+              style={styles.close}
+            >
+              <Text style={styles.closeLabel}>{note ? 'Edit parking note' : 'Add parking note'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+      {noteError ? <Text accessibilityRole="alert" style={styles.error}>{noteError}</Text> : null}
       <Pressable
         accessibilityRole="button"
         onPress={() => void openWalkingDirections()}
@@ -144,5 +202,10 @@ const styles = StyleSheet.create({
     flex: 1, minHeight: 44, padding: 8, justifyContent: 'center', borderRadius: 12, backgroundColor: '#fef2f2',
   },
   moveLabel: { color: '#991b1b', fontWeight: '700', textAlign: 'center' },
+  noteEditor: { gap: 6 },
+  noteInput: {
+    minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#d1d5db',
+    borderRadius: 12, color: '#111827',
+  },
   error: { color: '#b91c1c', fontSize: 13 },
 });

@@ -1,6 +1,7 @@
 import { create, isAxiosError } from 'axios';
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
+export const parkingNoteLimit = 240;
 
 function getApiBaseUrl() {
   if (!apiBaseUrl) {
@@ -122,6 +123,13 @@ export function saveCurrentParking(getToken, parking) {
 
 export function clearParkingSpot(getToken, carId, spotId) {
   return request(getToken, `/api/cars/${carId}/parking/${spotId}`, { method: "DELETE" });
+}
+
+export function updateParkingNote(getToken, carId, spotId, note) {
+  return request(getToken, `/api/cars/${carId}/parking/${spotId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ note }),
+  });
 }
 
 export async function getParkingSignDetails(signId) {

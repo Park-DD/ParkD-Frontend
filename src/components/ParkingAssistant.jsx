@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -17,8 +18,10 @@ import {
   getCarImageUrl,
   getParkingSignDetails,
   loadParkingState,
+  parkingNoteLimit,
   saveCurrentParking,
   selectParkingCar,
+  updateParkingNote,
 } from '../lib/parkingApi';
 
 const sideNames = {
@@ -73,6 +76,7 @@ export default function ParkingAssistant({
   const [actionError, setActionError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingSign, setIsLoadingSign] = useState(false);
+  const [parkingNote, setParkingNote] = useState('');
   const [isCarPickerOpen, setIsCarPickerOpen] = useState(false);
   const [hasChosenCar, setHasChosenCar] = useState(false);
   const [imageToken, setImageToken] = useState(null);
@@ -213,6 +217,7 @@ export default function ParkingAssistant({
     }
 
     onParkingSignSelect(null);
+    setParkingNote('');
     onSelectedParkingLocationChange(null);
     onPickingParkingLocationChange(false);
     onParkingPanelHeightChange(0);
@@ -240,12 +245,13 @@ export default function ParkingAssistant({
     setIsSaving(true);
     try {
       // A null sign ID means the user chose a location without associating a parking sign.
-      const { id, parkedAt } = await saveCurrentParking(getToken, {
+      const { id, parkedAt, note } = await saveCurrentParking(getToken, {
         carId: car.id,
         location: parkedLocation,
         signId: sign?.id ?? null,
+        note: parkingNote,
       });
-      const parking = { id, parkedAt, location: parkedLocation, sign };
+      const parking = { id, parkedAt, location: parkedLocation, sign, note };
       setParkingState(previous => ({
         ...previous,
         cars: previous.cars.map(candidate => (
@@ -283,6 +289,28 @@ export default function ParkingAssistant({
       onParkingPanelHeightChange(0);
     } catch (error) {
       if (error.cause?.response?.status === 409) {
+        const state = await loadParkingState(getToken).catch(() => null);
+        if (state) {
+          applyParkingState(state);
+        }
+      }
+      throw error;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const saveParkingNote = async (car, draft) => {
+    setIsSaving(true);
+    try {
+      const { note } = await updateParkingNote(getToken, car.id, car.parking.id, draft);
+      const updateCar = candidate => candidate.id === car.id && candidate.parking?.id === car.parking.id
+        ? { ...candidate, parking: { ...candidate.parking, note } }
+        : candidate;
+      setParkingState(previous => ({ ...previous, cars: previous.cars.map(updateCar) }));
+      onParkedCarsChange(parkedCars.map(updateCar));
+    } catch (error) {
+      if ([404, 409].includes(error.cause?.response?.status)) {
         const state = await loadParkingState(getToken).catch(() => null);
         if (state) {
           applyParkingState(state);
@@ -356,6 +384,7 @@ export default function ParkingAssistant({
           carId={focusedParkedCar.id}
           isSaving={isSaving}
           onCarMoved={markCarMoved}
+          onNoteSave={saveParkingNote}
           onCarSelect={onParkedCarSelect}
           onClose={() => {
             onParkedCarSelect(null);
@@ -431,6 +460,17 @@ export default function ParkingAssistant({
               </View>
             ) : parkingSearchCenter?.zoom < minimumParkingSearchZoom ? (
               <Text style={styles.mutedText}>Zoom in to load parking signs</Text>
+            ) : null}
+            {selectedParkingSign || selectedParkingLocation ? (
+              <TextInput
+                accessibilityLabel="Parking note"
+                editable={!isSaving}
+                maxLength={parkingNoteLimit}
+                placeholder="Parking note (optional)"
+                onChangeText={setParkingNote}
+                value={parkingNote}
+                style={styles.noteInput}
+              />
             ) : null}
             {selectedParkingSign ? (
               <View style={styles.selectedSign}>
@@ -744,6 +784,10 @@ const styles = StyleSheet.create({
   content: {
     padding: 14,
     gap: 10,
+  },
+  noteInput: {
+    minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#d1d5db',
+    borderRadius: 12, color: '#111827',
   },
   parkingHeader: {
     justifyContent: 'space-between',
