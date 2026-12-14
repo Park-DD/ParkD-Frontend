@@ -250,6 +250,15 @@ export default function LocationMap({
     }
   }, [hasValidMapSize, isMapboxReady, isParkingMode, location, parkingSearchCenter]);
 
+  useEffect(() => {
+    if (isMapboxReady && hasValidMapSize && pickedParkingLocation) {
+      cameraRef.current?.setCamera({
+        centerCoordinate: [pickedParkingLocation.longitude, pickedParkingLocation.latitude],
+        animationDuration: 450,
+      });
+    }
+  }, [hasValidMapSize, isMapboxReady, pickedParkingLocation]);
+
   const handleParkedCarPress = useCallback(event => {
     const carId = event.features?.[0]?.properties?.carId;
     if (typeof carId === 'string') {

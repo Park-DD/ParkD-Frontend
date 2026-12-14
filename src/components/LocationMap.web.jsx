@@ -374,6 +374,15 @@ export default function LocationMap({
   }, [isMapLoaded, pickedParkingLocation]);
 
   useEffect(() => {
+    if (isMapLoaded && pickedParkingLocation) {
+      mapRef.current?.easeTo({
+        center: [pickedParkingLocation.longitude, pickedParkingLocation.latitude],
+        duration: 450,
+      });
+    }
+  }, [isMapLoaded, pickedParkingLocation]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded || !parkingSignTileUrl) {
       return;

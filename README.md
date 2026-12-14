@@ -17,7 +17,7 @@ The app source is JavaScript and JSX; the unused TypeScript starter files and Ty
 
 - `HomeScreen` owns app-level state and keeps the map mounted while account or car profiles are shown in a modal. `.web.jsx` files provide the web-specific screen and map implementations.
 - `LocationMap` renders the current-location marker, saved-car markers, and NYC parking-sign vector tiles. Sign tiles load as map tiles; a tap fetches that sign's full rules from the backend.
-- `ParkingAssistant` coordinates parking actions. Parking at the current location or a map-selected location sends coordinates without a sign ID; selecting a sign saves its ID along with its mapped location.
+- `ParkingAssistant` coordinates parking actions. Current-location and map-picked spots share a pin preview before saving. The confirmation names the car and indicates when the save replaces its existing spot. GPS and manual spots save without a sign ID. A sign-based save stores the linked sign ID and its mapped location.
 - `useMapViewport` restores and persists the map center and zoom. Native uses SecureStore and web uses localStorage, with the same validated viewport shape.
 - `parkingApi` attaches the signed-in Clerk token to user/car requests. The backend remains the source of truth for cars and their current parking locations.
 

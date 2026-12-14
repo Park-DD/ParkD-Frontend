@@ -80,7 +80,7 @@ export default function HomeScreen() {
         parkingPanelHeight={parkingPanelHeight}
         parkingOrigin={parkingOrigin}
         isPickingParkingLocation={isPickingParkingLocation}
-        pickedParkingLocation={selectedParkingLocation}
+        pickedParkingLocation={selectedParkingSign ? null : selectedParkingLocation}
         onParkingLocationPick={coordinate => {
           setSelectedParkingLocation(coordinate);
           setIsPickingParkingLocation(false);

@@ -85,6 +85,14 @@ export default function ParkingAssistant({
     [parkingState],
   );
   const displayCar = selectedCar || activeCar;
+  const selectedCarName = getCarName(selectedCar);
+  const confirmParkingLabel = selectedCar?.parking
+    ? `Replace ${selectedCarName}’s saved spot`
+    : `Save spot for ${selectedCarName}`;
+  const canConfirmSign = selectedCar && !isSaving && !isLoadingSign
+    && !selectedParkingSign?.detailsError
+    && Number.isFinite(selectedParkingSign?.latitude)
+    && Number.isFinite(selectedParkingSign?.longitude);
 
   useEffect(() => {
     getTokenRef.current = getToken;
@@ -215,15 +223,17 @@ export default function ParkingAssistant({
     onSelectedParkingLocationChange,
   ]);
 
-  const finishParking = async (sign, locationOverride) => {
-    if (!parkingState?.selectedCarId || isSaving) {
+  const finishParking = async (sign, parkedLocation) => {
+    if (isSaving) {
+      return;
+    }
+    const car = selectedCar;
+    if (!car) {
       setActionError('Select a car in your profile first.');
       return;
     }
-
-    const car = parkingState.cars.find(candidate => candidate.id === parkingState.selectedCarId);
-    if (!car) {
-      setActionError('Select a car in your profile first.');
+    if (!Number.isFinite(parkedLocation?.latitude) || !Number.isFinite(parkedLocation?.longitude)) {
+      setActionError('Parking location unavailable.');
       return;
     }
 
@@ -231,14 +241,6 @@ export default function ParkingAssistant({
     setIsSaving(true);
     try {
       const parkedAt = new Date().toISOString();
-      const parkedLocation = {
-        latitude: locationOverride?.latitude ?? sign?.latitude ?? parkingSearchCenter?.latitude ?? location?.latitude,
-        longitude: locationOverride?.longitude ?? sign?.longitude ?? parkingSearchCenter?.longitude ?? location?.longitude,
-      };
-      if (!Number.isFinite(parkedLocation.latitude) || !Number.isFinite(parkedLocation.longitude)) {
-        setActionError('Parking location unavailable.');
-        return;
-      }
       const parking = { parkedAt, location: parkedLocation, sign };
       // A null sign ID means the user chose a location without associating a parking sign.
       await saveCurrentParking(getToken, {
@@ -268,6 +270,18 @@ export default function ParkingAssistant({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const previewCurrentLocation = () => {
+    if (!location || isSaving) {
+      return;
+    }
+    setActionError(null);
+    onPickingParkingLocationChange(false);
+    onSelectedParkingLocationChange({
+      latitude: location.latitude,
+      longitude: location.longitude,
+    });
   };
 
   const cancelParking = () => {
@@ -315,8 +329,12 @@ export default function ParkingAssistant({
       return;
     }
 
-    const car = parkingState?.cars.find(candidate => candidate.id === selectedParkedCarId);
     onParkedCarSelectionHandled?.(null);
+    if (isParkingMode || isSaving) {
+      return;
+    }
+
+    const car = parkingState?.cars.find(candidate => candidate.id === selectedParkedCarId);
     void Promise.resolve().then(async () => {
       if (!car?.parking?.location) {
         throw new Error('The saved parking location for this car is unavailable.');
@@ -332,7 +350,7 @@ export default function ParkingAssistant({
     }).catch(error => {
       setActionError(error instanceof Error ? error.message : 'Car selection could not be saved.');
     });
-  }, [onParkedCarSelectionHandled, parkingState, selectCarForParking, selectedParkedCarId]);
+  }, [isParkingMode, isSaving, onParkedCarSelectionHandled, parkingState, selectCarForParking, selectedParkedCarId]);
 
   if (!parkingState && !loadError) {
     return (
@@ -356,7 +374,7 @@ export default function ParkingAssistant({
         {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
             <View style={[styles.row, styles.parkingHeader]}>
               <View style={styles.parkingTitleGroup}>
-                <Text style={styles.heading}>Choose a spot</Text>
+                <Text style={styles.heading}>{selectedCar ? `Parking ${selectedCarName}` : 'Choose a spot'}</Text>
                 <Text numberOfLines={1} style={styles.mutedText}>
                   Near {parkingOrigin?.label || 'your location'}
                 </Text>
@@ -364,6 +382,7 @@ export default function ParkingAssistant({
               <Pressable
                 accessibilityLabel="Cancel parking"
                 accessibilityRole="button"
+                disabled={isSaving}
                 onPress={cancelParking}
                 hitSlop={10}
                 style={styles.cancelButton}
@@ -413,6 +432,7 @@ export default function ParkingAssistant({
                   <Pressable
                     accessibilityLabel="Back to parking options"
                     accessibilityRole="button"
+                    disabled={isSaving}
                     hitSlop={8}
                     onPress={() => {
                       onParkingSignSelect(null);
@@ -428,26 +448,26 @@ export default function ParkingAssistant({
                       <Text style={styles.mutedText}>{sideNames[selectedParkingSign.sideOfStreet]}</Text>
                     ) : null}
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={isSaving || isLoadingSign || Boolean(selectedParkingSign.detailsError)}
-                    onPress={() => void finishParking(selectedParkingSign)}
-                    style={[
-                      styles.primaryButton,
-                      (isSaving || isLoadingSign || Boolean(selectedParkingSign.detailsError)) && styles.disabledButton,
-                    ]}
-                  >
-                    <Text style={styles.primaryButtonText}>
-                      {isSaving
-                        ? 'Saving'
-                        : isLoadingSign
-                          ? 'Loading rules'
-                          : selectedParkingSign.detailsError
-                            ? 'Rules unavailable'
-                            : 'Save'}
-                    </Text>
-                  </Pressable>
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!canConfirmSign}
+                  onPress={() => void finishParking(selectedParkingSign, {
+                    latitude: selectedParkingSign.latitude,
+                    longitude: selectedParkingSign.longitude,
+                  })}
+                  style={[styles.primaryButton, !canConfirmSign && styles.disabledButton]}
+                >
+                  <Text style={[styles.primaryButtonText, styles.confirmParkingText]}>
+                    {isSaving
+                      ? 'Saving…'
+                      : isLoadingSign
+                        ? 'Loading rules'
+                        : selectedParkingSign.detailsError
+                          ? 'Rules unavailable'
+                          : confirmParkingLabel}
+                  </Text>
+                </Pressable>
                 {isLoadingSign ? (
                   <View style={styles.searchingRow}>
                     <ActivityIndicator size="small" />
@@ -477,35 +497,36 @@ export default function ParkingAssistant({
                 ) : null}
               </View>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              disabled={isSaving || !location}
-              onPress={() => void finishParking(null, location)}
-              style={({ pressed }) => [
-                styles.locationOption,
-                styles.currentLocationOption,
-                pressed && styles.currentLocationOptionPressed,
-                (isSaving || !location) && styles.disabledButton,
-              ]}
-            >
-              <View style={[styles.locationOptionIcon, styles.currentLocationIcon]}>
-                <Text style={styles.currentLocationIconText}>◎</Text>
-              </View>
-              <View style={styles.locationOptionCopy}>
-                <Text style={styles.currentLocationTitle}>Park at my location</Text>
-                <Text style={styles.currentLocationSubtitle}>Use your current position</Text>
-              </View>
-              <Text style={styles.currentLocationArrow}>›</Text>
-            </Pressable>
-            {selectedParkingLocation ? (
+            {!selectedParkingSign && !selectedParkingLocation ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSaving || !location}
+                onPress={previewCurrentLocation}
+                style={({ pressed }) => [
+                  styles.locationOption,
+                  styles.currentLocationOption,
+                  pressed && styles.currentLocationOptionPressed,
+                  (isSaving || !location) && styles.disabledButton,
+                ]}
+              >
+                <View style={[styles.locationOptionIcon, styles.currentLocationIcon]}>
+                  <Text style={styles.currentLocationIconText}>◎</Text>
+                </View>
+                <View style={styles.locationOptionCopy}>
+                  <Text style={styles.currentLocationTitle}>Use my current location</Text>
+                  <Text style={styles.currentLocationSubtitle}>Preview the pin before saving</Text>
+                </View>
+                <Text style={styles.currentLocationArrow}>›</Text>
+              </Pressable>
+            ) : null}
+            {!selectedParkingSign && (selectedParkingLocation ? (
               <View style={styles.manualParkingChoice}>
                 <View style={styles.selectedLocationSummary}>
                   <View style={styles.selectedLocationIcon}>
                     <Text style={styles.selectedLocationIconText}>⌖</Text>
                   </View>
                   <View style={styles.locationOptionCopy}>
-                    <Text style={styles.selectedLocationTitle}>Map location selected</Text>
-                    <Text style={styles.mutedText}>Ready to save this parking spot</Text>
+                    <Text style={styles.selectedLocationTitle}>Check your parking pin</Text>
                   </View>
                 </View>
                 <View style={[styles.row, styles.manualParkingActions]}>
@@ -526,15 +547,17 @@ export default function ParkingAssistant({
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    disabled={isSaving}
+                    disabled={!selectedCar || isSaving}
                     onPress={() => void finishParking(null, selectedParkingLocation)}
                     style={({ pressed }) => [
                       styles.confirmParkingButton,
                       pressed && styles.confirmParkingButtonPressed,
-                      isSaving && styles.disabledButton,
+                      (!selectedCar || isSaving) && styles.disabledButton,
                     ]}
                   >
-                    <Text style={styles.primaryButtonText}>{isSaving ? 'Saving…' : 'Park here'}</Text>
+                    <Text style={[styles.primaryButtonText, styles.confirmParkingText]}>
+                      {isSaving ? 'Saving…' : confirmParkingLabel}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -568,7 +591,7 @@ export default function ParkingAssistant({
                 </View>
                 <Text style={styles.mapLocationArrow}>›</Text>
               </Pressable>
-            )}
+            ))}
             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
       </ScrollView>
     </View>
@@ -1123,6 +1146,10 @@ const styles = StyleSheet.create({
   },
   confirmParkingButtonPressed: {
     backgroundColor: '#1d4ed8',
+  },
+  confirmParkingText: {
+    paddingVertical: 8,
+    textAlign: 'center',
   },
   searchingRow: {
     flexDirection: 'row',
