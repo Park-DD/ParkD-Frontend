@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ProfilePhoto from '../components/ProfilePhoto';
+import AccountSettings from './AccountSettings';
+
+function EditName({ user, onDone }) {
+  const [firstName, setFirstName] = useState(user.firstName || '');
+  const [lastName, setLastName] = useState(user.lastName || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await user.update({ firstName: firstName.trim(), lastName: lastName.trim() });
+      onDone();
+    } catch (reason) {
+      setError(reason.errors?.[0]?.longMessage || 'Could not update your name. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.editor}>
+      <TextInput accessibilityLabel="First name" placeholder="First name" value={firstName}
+        autoCapitalize="words" editable={!saving} onChangeText={setFirstName} style={styles.input} />
+      <TextInput accessibilityLabel="Last name" placeholder="Last name" value={lastName}
+        autoCapitalize="words" editable={!saving} onChangeText={setLastName} style={styles.input} />
+      {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      <View style={styles.buttons}>
+        <Pressable accessibilityRole="button" disabled={saving} onPress={onDone} style={styles.edit}>
+          <Text style={styles.editText}>Cancel</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={saving} onPress={save} style={styles.edit}>
+          <Text style={styles.editText}>{saving ? 'Saving…' : 'Save name'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export default function AccountScreen({ page, setPage, user }) {
+  const insets = useSafeAreaInsets();
+  const close = () => setPage(null);
+  const back = () => setPage('profile');
+  const email = user?.primaryEmailAddress;
+  const details = [
+    ['Email', email?.emailAddress],
+    ['Phone', user?.primaryPhoneNumber?.phoneNumber],
+    ['Username', user?.username],
+    ['Member since', user?.createdAt?.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })],
+  ].filter(([, value]) => value);
+
+  return (
+    <Modal animationType="slide" presentationStyle="fullScreen" visible={Boolean(page)}
+      onRequestClose={page === 'profile' ? close : back}>
+      {page === 'settings' ? (
+        <AccountSettings user={user} onBack={back} onClose={close} />
+      ) : (
+        <View style={[styles.screen, { paddingTop: insets.top }]}>
+          <View style={[styles.width, styles.header]}>
+            <Text accessibilityRole="header" style={styles.title}>My profile</Text>
+            <Pressable accessibilityLabel="Close profile" accessibilityRole="button" onPress={close} style={styles.close}>
+              <Text style={styles.cross}>×</Text>
+            </Pressable>
+          </View>
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.width, { paddingBottom: insets.bottom + 28 }]}>
+            <View style={styles.identity}>
+              <View style={styles.ring}><ProfilePhoto user={user} size={104} /></View>
+              {page === 'name' ? <EditName user={user} onDone={back} /> : (
+                <>
+                  <Text style={styles.name}>{user?.fullName || user?.username || email?.emailAddress || 'ParkD member'}</Text>
+                  <Pressable accessibilityRole="button" disabled={!user} onPress={() => setPage('name')}
+                    style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+                    <Text style={styles.editText}>Edit name</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+            {details.length > 0 && (
+              <>
+                <Text accessibilityRole="header" style={styles.section}>Account details</Text>
+                <View style={styles.card}>
+                  {details.map(([label, value], index) => (
+                    <View key={label} style={[styles.field, index > 0 && styles.divider]}>
+                      <Text style={styles.label}>{label}</Text>
+                      <Text selectable style={styles.value}>{value}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
+            <Pressable accessibilityRole="button" disabled={!user} onPress={() => setPage('settings')}
+              style={({ pressed }) => [styles.card, styles.row, { marginTop: 20 }, pressed && styles.pressed]}>
+              <View style={styles.rowBody}>
+                <Text style={styles.value}>Account settings</Text>
+                <Text style={styles.label}>Photo, email, security and sign out</Text>
+              </View>
+              <Text style={styles.cross}>›</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      )}
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  editor: { width: '100%', gap: 10 },
+  input: { minHeight: 48, paddingHorizontal: 14, backgroundColor: '#fff', borderRadius: 12, color: '#14233b', fontSize: 16 },
+  buttons: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 10 },
+  error: { color: '#b91c1c' },
+  screen: { flex: 1, backgroundColor: '#f5f7fb' },
+  width: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 62 },
+  title: { fontSize: 21, fontWeight: '700', color: '#101c33' },
+  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  cross: { fontSize: 26, color: '#475569' },
+  identity: { alignItems: 'center', paddingTop: 10, gap: 12 },
+  ring: { padding: 4, backgroundColor: '#fff', borderRadius: 60, elevation: 2, shadowColor: '#183662', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  name: { fontSize: 26, fontWeight: '700', color: '#101c33', textAlign: 'center' },
+  edit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 22, backgroundColor: '#e1ebff', borderRadius: 22 },
+  editText: { color: '#1d4ed8', fontWeight: '700', fontSize: 15 },
+  section: { fontSize: 17, fontWeight: '700', color: '#101c33', marginTop: 24, marginBottom: 10 },
+  card: { backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 18 },
+  field: { paddingVertical: 14, gap: 4 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#dce3ed' },
+  label: { color: '#53647b', fontSize: 14 },
+  value: { color: '#14233b', fontSize: 16, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
+  rowBody: { flex: 1, gap: 4 },
+  pressed: { opacity: 0.65 },
+});
