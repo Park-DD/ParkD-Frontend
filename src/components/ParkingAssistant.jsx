@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import FindParkedCar from './FindParkedCar';
 import {
   getCarImageUrl,
   getParkingSignDetails,
@@ -53,8 +54,9 @@ export default function ParkingAssistant({
   onPickingParkingLocationChange,
   selectedParkingLocation,
   onSelectedParkingLocationChange,
-  selectedParkedCarId,
-  onParkedCarSelectionHandled,
+  parkedCars,
+  focusedParkedCar,
+  onParkedCarSelect,
   isParkingMode,
   onParkingModeChange,
   selectedParkingSign,
@@ -196,32 +198,22 @@ export default function ParkingAssistant({
     };
   }, [onParkingSignSelect, selectedParkingSign]);
 
-  const startParking = useCallback(async (searchOrigin = location, originType = 'person', originLabel = 'Your location') => {
-    if (!searchOrigin) {
+  const startParking = () => {
+    closeCarPicker();
+    if (!location) {
       setActionError('Location unavailable.');
       return;
     }
 
-    closeCarPicker();
     onParkingSignSelect(null);
     onSelectedParkingLocationChange(null);
     onPickingParkingLocationChange(false);
     onParkingPanelHeightChange(0);
     setActionError(null);
-    onParkingOriginChange({ ...searchOrigin, type: originType, label: originLabel });
-    onParkingSearchCenterChange({ ...searchOrigin, zoom: 18 });
+    onParkingOriginChange({ ...location, label: 'Your location' });
+    onParkingSearchCenterChange({ ...location, zoom: 18 });
     onParkingModeChange(true);
-  }, [
-    closeCarPicker,
-    location,
-    onParkingModeChange,
-    onParkingOriginChange,
-    onParkingPanelHeightChange,
-    onParkingSearchCenterChange,
-    onParkingSignSelect,
-    onPickingParkingLocationChange,
-    onSelectedParkingLocationChange,
-  ]);
+  };
 
   const finishParking = async (sign, parkedLocation) => {
     if (isSaving) {
@@ -302,7 +294,12 @@ export default function ParkingAssistant({
     setActionError(null);
     setIsSaving(true);
     try {
-      await selectCarForParking(car, location);
+      if (car.id !== parkingState?.selectedCarId) {
+        await selectParkingCar(getToken, car.id);
+        setParkingState(previous => ({ ...previous, selectedCarId: car.id }));
+      }
+      setHasChosenCar(true);
+      startParking();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Car selection could not be saved.');
     } finally {
@@ -310,52 +307,29 @@ export default function ParkingAssistant({
     }
   };
 
-  const selectCarForParking = useCallback(async (car, searchOrigin, originType = 'person') => {
-    if (car.id !== parkingState?.selectedCarId) {
-      await selectParkingCar(getToken, car.id);
-      setParkingState(previous => ({ ...previous, selectedCarId: car.id }));
-    }
-    setHasChosenCar(true);
-    closeCarPicker();
-    await startParking(
-      searchOrigin,
-      originType,
-      originType === 'car' ? `${getCarName(car)} parked area` : 'Your location',
-    );
-  }, [closeCarPicker, getToken, parkingState?.selectedCarId, startParking]);
-
-  useEffect(() => {
-    if (!selectedParkedCarId) {
-      return;
-    }
-
-    onParkedCarSelectionHandled?.(null);
-    if (isParkingMode || isSaving) {
-      return;
-    }
-
-    const car = parkingState?.cars.find(candidate => candidate.id === selectedParkedCarId);
-    void Promise.resolve().then(async () => {
-      if (!car?.parking?.location) {
-        throw new Error('The saved parking location for this car is unavailable.');
-      }
-
-      setActionError(null);
-      setIsSaving(true);
-      try {
-        await selectCarForParking(car, car.parking.location, 'car');
-      } finally {
-        setIsSaving(false);
-      }
-    }).catch(error => {
-      setActionError(error instanceof Error ? error.message : 'Car selection could not be saved.');
-    });
-  }, [isParkingMode, isSaving, onParkedCarSelectionHandled, parkingState, selectCarForParking, selectedParkedCarId]);
-
   if (!parkingState && !loadError) {
     return (
       <View style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
         <ActivityIndicator accessibilityLabel="Loading parking information" />
+      </View>
+    );
+  }
+
+  if (!isParkingMode && focusedParkedCar) {
+    return (
+      <View
+        onLayout={event => onParkingPanelHeightChange(event.nativeEvent.layout.height)}
+        style={[styles.panel, { bottom: insets.bottom + 12 }]}
+      >
+        <FindParkedCar
+          cars={parkedCars}
+          carId={focusedParkedCar.id}
+          onCarSelect={onParkedCarSelect}
+          onClose={() => {
+            onParkedCarSelect(null);
+            onParkingPanelHeightChange(0);
+          }}
+        />
       </View>
     );
   }
@@ -678,6 +652,23 @@ export default function ParkingAssistant({
                   {hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
                 </Text>
               </Pressable>
+              {parkedCars.length ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isSaving}
+                  onPress={() => {
+                    closeCarPicker();
+                    onParkedCarSelect(parkedCars[0].id);
+                  }}
+                  style={({ pressed }) => [
+                    styles.findCarButton,
+                    pressed && styles.carOptionPressed,
+                    isSaving && styles.disabledButton,
+                  ]}
+                >
+                  <Text style={styles.findCarLabel}>Find my car</Text>
+                </Pressable>
+              ) : null}
             </View>
             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
       </View>
@@ -806,6 +797,19 @@ const styles = StyleSheet.create({
   collapsedRow: {
     width: '100%',
     justifyContent: 'center',
+    flexWrap: 'wrap',
+  },
+  findCarButton: {
+    minHeight: 56,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 28,
+    backgroundColor: '#ffffff',
+  },
+  findCarLabel: {
+    color: '#1d4ed8',
+    fontSize: 14,
+    fontWeight: '700',
   },
   carImage: {
     width: 64,

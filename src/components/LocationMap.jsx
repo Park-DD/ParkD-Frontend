@@ -33,6 +33,7 @@ export default function LocationMap({
   parkingOrigin,
   parkingPanelHeight,
   parkedCars = [],
+  focusedParkedCar,
   isPickingParkingLocation,
   pickedParkingLocation,
   onParkingLocationPick,
@@ -61,7 +62,7 @@ export default function LocationMap({
   const { location } = useCurrentLocation();
   const { width, height } = useWindowDimensions();
   const hasValidMapSize = width > 0 && height > 0;
-  const recenterBottom = insets.bottom + (isParkingMode
+  const recenterBottom = insets.bottom + (isParkingMode || focusedParkedCar
     ? (parkingPanelHeight || Math.min(height * 0.34, 280)) + 20
     : 12);
 
@@ -259,6 +260,20 @@ export default function LocationMap({
     }
   }, [hasValidMapSize, isMapboxReady, pickedParkingLocation]);
 
+  useEffect(() => {
+    if (!isMapboxReady || !hasValidMapSize || isParkingMode || !focusedParkedCar) {
+      return;
+    }
+    const { latitude, longitude } = focusedParkedCar.location;
+    hasInitialCameraPositioned.current = true;
+    isFollowingLocation.current = false;
+    cameraRef.current?.setCamera({
+      centerCoordinate: [longitude, latitude],
+      zoomLevel: 18,
+      animationDuration: 450,
+    });
+  }, [focusedParkedCar, hasValidMapSize, isMapboxReady, isParkingMode]);
+
   const handleParkedCarPress = useCallback(event => {
     const carId = event.features?.[0]?.properties?.carId;
     if (typeof carId === 'string') {
@@ -399,7 +414,7 @@ export default function LocationMap({
           <ShapeSource
             id="parked-cars"
             shape={parkedCarsFeatureCollection}
-            onPress={handleParkedCarPress}
+            onPress={isParkingMode ? undefined : handleParkedCarPress}
             hitbox={{ width: 40, height: 40 }}
           >
             <CircleLayer
@@ -413,7 +428,7 @@ export default function LocationMap({
             <CircleLayer
               id="parked-cars-marker"
               style={{
-                circleColor: '#16a34a',
+                circleColor: ['case', ['==', ['get', 'carId'], focusedParkedCar?.id || ''], '#1d4ed8', '#16a34a'],
                 circleRadius: 15,
                 circleStrokeColor: '#ffffff',
                 circleStrokeWidth: 3,

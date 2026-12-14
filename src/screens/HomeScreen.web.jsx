@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
 import useMapViewport from '../hooks/useMapViewport';
+import useParkedCars from '../hooks/useParkedCars';
 import ClerkProfileSettings from './ClerkProfileSettings';
 import ProfileScreen from './ProfileScreen';
 
@@ -21,8 +22,7 @@ export default function HomeScreen() {
   const [parkingSearchCenter, setParkingSearchCenter] = useState(null);
   const [isPickingParkingLocation, setIsPickingParkingLocation] = useState(false);
   const [selectedParkingLocation, setSelectedParkingLocation] = useState(null);
-  const [selectedParkedCarId, setSelectedParkedCarId] = useState(null);
-  const [parkedCars, setParkedCars] = useState([]);
+  const { parkedCars, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar } = useParkedCars(userId);
   const [parkingStateVersion, setParkingStateVersion] = useState(0);
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
@@ -44,9 +44,9 @@ export default function HomeScreen() {
     });
   }, []);
   const handleCarDeleted = useCallback(carId => {
-    setParkedCars(cars => cars.filter(car => car.id !== carId));
+    removeParkedCar(carId);
     setParkingStateVersion(version => version + 1);
-  }, []);
+  }, [removeParkedCar]);
 
   if (!isLoaded) {
     return (
@@ -76,7 +76,6 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <LocationMap
         isParkingMode={isParkingMode}
-        parkingStateVersion={parkingStateVersion}
         parkingPanelHeight={parkingPanelHeight}
         parkingOrigin={parkingOrigin}
         isPickingParkingLocation={isPickingParkingLocation}
@@ -85,7 +84,8 @@ export default function HomeScreen() {
           setSelectedParkingLocation(coordinate);
           setIsPickingParkingLocation(false);
         }}
-        onParkedCarSelect={setSelectedParkedCarId}
+        onParkedCarSelect={selectParkedCar}
+        focusedParkedCar={focusedParkedCar}
         onParkingSearchCenterChange={updateParkingSearchCenter}
         parkingSearchCenter={parkingSearchCenter}
         initialViewport={mapViewport}
@@ -99,6 +99,7 @@ export default function HomeScreen() {
         key={userId}
         userId={userId}
         getToken={getToken}
+        parkingStateVersion={parkingStateVersion}
         isParkingMode={isParkingMode}
         location={location}
         onParkingOriginChange={setParkingOrigin}
@@ -110,10 +111,11 @@ export default function HomeScreen() {
         onSelectedParkingLocationChange={setSelectedParkingLocation}
         onParkingModeChange={setIsParkingMode}
         onParkedCarsChange={setParkedCars}
-        onParkedCarSelectionHandled={setSelectedParkedCarId}
+        onParkedCarSelect={selectParkedCar}
         onParkingSignSelect={setSelectedParkingSign}
         parkingSearchCenter={parkingSearchCenter}
-        selectedParkedCarId={selectedParkedCarId}
+        parkedCars={parkedCars}
+        focusedParkedCar={focusedParkedCar}
         onOpenProfile={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);

@@ -20,6 +20,7 @@ export default function LocationMap({
   parkingOrigin,
   parkingPanelHeight,
   parkedCars = [],
+  focusedParkedCar,
   isPickingParkingLocation,
   pickedParkingLocation,
   onParkingLocationPick,
@@ -45,6 +46,9 @@ export default function LocationMap({
   const { location } = useCurrentLocation();
   const [error, setError] = useState(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const panelOffset = isParkingMode || focusedParkedCar
+    ? `${parkingPanelHeight > 0 ? `${parkingPanelHeight}px` : 'min(34dvh, 280px)'} + 20px`
+    : '12px';
 
   useEffect(() => {
     onLocationChange?.(location);
@@ -150,10 +154,6 @@ export default function LocationMap({
         markerElement.setAttribute('aria-label', `${car.name || 'Car'} parked here`);
         markerElement.title = `${car.name || 'Car'} parked here`;
         markerElement.textContent = car.name?.slice(0, 1) || 'P';
-        markerElement.addEventListener('click', event => {
-          event.stopPropagation();
-          onParkedCarSelect?.(car.id);
-        });
         Object.assign(markerElement.style, {
           width: '30px',
           height: '30px',
@@ -174,6 +174,16 @@ export default function LocationMap({
         marker = new mapboxgl.Marker({ element: markerElement, anchor: 'center' });
         markers.set(car.id, marker);
       }
+      const element = marker.getElement();
+      const isFocused = focusedParkedCar?.id === car.id;
+      element.setAttribute('aria-pressed', String(isFocused));
+      element.style.backgroundColor = isFocused ? '#1d4ed8' : '#16a34a';
+      element.style.pointerEvents = isParkingMode ? 'none' : 'auto';
+      element.disabled = isParkingMode;
+      element.onclick = event => {
+        event.stopPropagation();
+        onParkedCarSelect?.(car.id);
+      };
       marker.setLngLat(coordinates).addTo(map);
     }
 
@@ -191,7 +201,7 @@ export default function LocationMap({
       ).map(value => value / carsWithParking.length);
       map.easeTo({ center, zoom: carsWithParking.length === 1 ? 17 : 12, duration: 700 });
     }
-  }, [isMapLoaded, onParkedCarSelect, parkedCars]);
+  }, [focusedParkedCar?.id, isMapLoaded, isParkingMode, onParkedCarSelect, parkedCars]);
 
   const focusOnParkingLocation = useCallback(() => {
     const center = parkingOrigin || location;
@@ -374,6 +384,16 @@ export default function LocationMap({
   }, [isMapLoaded, pickedParkingLocation]);
 
   useEffect(() => {
+    if (!isMapLoaded || isParkingMode || !focusedParkedCar) {
+      return;
+    }
+    const { latitude, longitude } = focusedParkedCar.location;
+    hasInitialCameraPositioned.current = true;
+    isFollowingLocation.current = false;
+    mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 18, duration: 450 });
+  }, [focusedParkedCar, isMapLoaded, isParkingMode]);
+
+  useEffect(() => {
     if (isMapLoaded && pickedParkingLocation) {
       mapRef.current?.easeTo({
         center: [pickedParkingLocation.longitude, pickedParkingLocation.latitude],
@@ -495,11 +515,7 @@ export default function LocationMap({
       <div
         style={{
           ...styles.zoomControls,
-          bottom: isParkingMode
-            ? `calc(env(safe-area-inset-bottom, 0px) + ${parkingPanelHeight > 0
-              ? `${parkingPanelHeight}px`
-              : 'min(34dvh, 280px)'} + 64px)`
-            : 'calc(env(safe-area-inset-bottom, 0px) + 64px)',
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset} + 52px)`,
         }}
       >
         <button
@@ -529,11 +545,7 @@ export default function LocationMap({
         style={{
           ...styles.recenterButton,
           opacity: (isParkingMode ? parkingOrigin || location : location) ? 1 : 0.55,
-          bottom: isParkingMode
-            ? `calc(env(safe-area-inset-bottom, 0px) + ${parkingPanelHeight > 0
-              ? `${parkingPanelHeight}px`
-              : 'min(34dvh, 280px)'} + 20px)`
-            : 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset})`,
         }}
       >
         <span aria-hidden="true" style={styles.targetOuter}>
