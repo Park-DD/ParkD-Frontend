@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FindParkedCar from './FindParkedCar';
 import {
+  clearParkingSpot,
   getCarImageUrl,
   getParkingSignDetails,
   loadParkingState,
@@ -63,6 +64,7 @@ export default function ParkingAssistant({
   onParkingSignSelect,
   onOpenProfile,
   onParkedCarsChange,
+  onParkingSpotCleared,
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -100,12 +102,17 @@ export default function ParkingAssistant({
     getTokenRef.current = getToken;
   }, [getToken]);
 
+  const applyParkingState = useCallback(state => {
+    setParkingState(state);
+    setLoadError(null);
+    onParkedCarsChange(state.cars.filter(car => car.parking));
+  }, [onParkedCarsChange]);
+
   useEffect(() => {
     let isMounted = true;
     loadParkingState(() => getTokenRef.current()).then(state => {
       if (isMounted) {
-        setParkingState(state);
-        onParkedCarsChange?.(state.cars.filter(car => car.parking));
+        applyParkingState(state);
       }
     }).catch(error => {
       if (isMounted) {
@@ -115,7 +122,7 @@ export default function ParkingAssistant({
     return () => {
       isMounted = false;
     };
-  }, [onParkedCarsChange, parkingStateVersion, userId]);
+  }, [applyParkingState, parkingStateVersion, userId]);
 
   useEffect(() => {
     if (!cars.some(car => car.imagePath)) {
@@ -232,14 +239,13 @@ export default function ParkingAssistant({
     setActionError(null);
     setIsSaving(true);
     try {
-      const parkedAt = new Date().toISOString();
-      const parking = { parkedAt, location: parkedLocation, sign };
       // A null sign ID means the user chose a location without associating a parking sign.
-      await saveCurrentParking(getToken, {
+      const { id, parkedAt } = await saveCurrentParking(getToken, {
         carId: car.id,
         location: parkedLocation,
         signId: sign?.id ?? null,
       });
+      const parking = { id, parkedAt, location: parkedLocation, sign };
       setParkingState(previous => ({
         ...previous,
         cars: previous.cars.map(candidate => (
@@ -259,6 +265,30 @@ export default function ParkingAssistant({
       onSelectedParkingLocationChange(null);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Parking spot could not be saved.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const markCarMoved = async car => {
+    setIsSaving(true);
+    try {
+      await clearParkingSpot(getToken, car.id, car.parking.id);
+      setParkingState(previous => ({
+        ...previous,
+        cars: previous.cars.map(candidate => candidate.id === car.id ? { ...candidate, parking: null } : candidate),
+        activeParking: previous.activeParking?.carId === car.id ? null : previous.activeParking,
+      }));
+      onParkingSpotCleared(car.id);
+      onParkingPanelHeightChange(0);
+    } catch (error) {
+      if (error.cause?.response?.status === 409) {
+        const state = await loadParkingState(getToken).catch(() => null);
+        if (state) {
+          applyParkingState(state);
+        }
+      }
+      throw error;
     } finally {
       setIsSaving(false);
     }
@@ -324,6 +354,8 @@ export default function ParkingAssistant({
         <FindParkedCar
           cars={parkedCars}
           carId={focusedParkedCar.id}
+          isSaving={isSaving}
+          onCarMoved={markCarMoved}
           onCarSelect={onParkedCarSelect}
           onClose={() => {
             onParkedCarSelect(null);

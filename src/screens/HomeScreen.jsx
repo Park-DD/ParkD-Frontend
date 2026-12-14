@@ -109,6 +109,7 @@ export default function HomeScreen() {
         onSelectedParkingLocationChange={setSelectedParkingLocation}
         onParkingModeChange={setIsParkingMode}
         onParkedCarsChange={setParkedCars}
+        onParkingSpotCleared={removeParkedCar}
         onParkedCarSelect={selectParkedCar}
         onParkingSignSelect={setSelectedParkingSign}
         parkingSearchCenter={parkingSearchCenter}

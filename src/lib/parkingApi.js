@@ -120,6 +120,10 @@ export function saveCurrentParking(getToken, parking) {
   });
 }
 
+export function clearParkingSpot(getToken, carId, spotId) {
+  return request(getToken, `/api/cars/${carId}/parking/${spotId}`, { method: "DELETE" });
+}
+
 export async function getParkingSignDetails(signId) {
   getApiBaseUrl();
   try {
