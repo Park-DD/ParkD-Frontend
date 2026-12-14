@@ -125,10 +125,10 @@ export function clearParkingSpot(getToken, carId, spotId) {
   return request(getToken, `/api/cars/${carId}/parking/${spotId}`, { method: "DELETE" });
 }
 
-export function updateParkingNote(getToken, carId, spotId, note) {
+export function updateParkingDetails(getToken, carId, spotId, changes) {
   return request(getToken, `/api/cars/${carId}/parking/${spotId}`, {
     method: "PATCH",
-    body: JSON.stringify({ note }),
+    body: JSON.stringify(changes),
   });
 }
 

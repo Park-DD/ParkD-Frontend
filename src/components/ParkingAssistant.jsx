@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FindParkedCar from './FindParkedCar';
+import ParkingReminderOptions, { formatParkingDeadline } from './ParkingReminderOptions';
 import {
   clearParkingSpot,
   getCarImageUrl,
@@ -21,7 +22,7 @@ import {
   parkingNoteLimit,
   saveCurrentParking,
   selectParkingCar,
-  updateParkingNote,
+  updateParkingDetails,
 } from '../lib/parkingApi';
 
 const sideNames = {
@@ -79,6 +80,8 @@ export default function ParkingAssistant({
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingSign, setIsLoadingSign] = useState(false);
   const [parkingNote, setParkingNote] = useState('');
+  const [reminderSignId, setReminderSignId] = useState(null);
+  const [parkingNotice, setParkingNotice] = useState(null);
   const [isCarPickerOpen, setIsCarPickerOpen] = useState(false);
   const [hasChosenCar, setHasChosenCar] = useState(false);
   const [imageToken, setImageToken] = useState(null);
@@ -220,6 +223,8 @@ export default function ParkingAssistant({
 
     onParkingSignSelect(null);
     setParkingNote('');
+    setReminderSignId(null);
+    setParkingNotice(null);
     onSelectedParkingLocationChange(null);
     onPickingParkingLocationChange(false);
     onParkingPanelHeightChange(0);
@@ -247,13 +252,20 @@ export default function ParkingAssistant({
     setIsSaving(true);
     try {
       // A null sign ID means the user chose a location without associating a parking sign.
-      const { id, parkedAt, note } = await saveCurrentParking(getToken, {
+      const { id, parkedAt, note, reminder, reminderEnabled } = await saveCurrentParking(getToken, {
         carId: car.id,
         location: parkedLocation,
         signId: sign?.id ?? null,
         note: parkingNote,
+        reminderEnabled: Boolean(sign && reminderSignId === sign.id),
       });
-      const parking = { id, parkedAt, location: parkedLocation, sign, note };
+      const parking = {
+        id, parkedAt, location: parkedLocation, note, reminderEnabled,
+        sign: sign ? { ...sign, reminder } : null,
+      };
+      if (reminder?.status === 'upcoming' && reminder.afterSeven) {
+        setParkingNotice(`Move ${getCarName(car)} before ${formatParkingDeadline(reminder)} for street cleaning.`);
+      }
       setParkingState(previous => ({
         ...previous,
         cars: previous.cars.map(candidate => (
@@ -302,12 +314,12 @@ export default function ParkingAssistant({
     }
   };
 
-  const saveParkingNote = async (car, draft) => {
+  const saveParkingDetails = async (car, changes) => {
     setIsSaving(true);
     try {
-      const { note } = await updateParkingNote(getToken, car.id, car.parking.id, draft);
+      const updated = await updateParkingDetails(getToken, car.id, car.parking.id, changes);
       const updateCar = candidate => candidate.id === car.id && candidate.parking?.id === car.parking.id
-        ? { ...candidate, parking: { ...candidate.parking, note } }
+        ? { ...candidate, parking: { ...candidate.parking, ...updated } }
         : candidate;
       setParkingState(previous => ({ ...previous, cars: previous.cars.map(updateCar) }));
       onParkedCarsChange(parkedCars.map(updateCar));
@@ -391,7 +403,7 @@ export default function ParkingAssistant({
             setLoadAttempts(attempt => attempt + 1);
           } : undefined}
           onCarMoved={markCarMoved}
-          onNoteSave={saveParkingNote}
+          onDetailsSave={saveParkingDetails}
           onCarSelect={onParkedCarSelect}
           onClose={() => {
             onParkedCarSelect(null);
@@ -502,6 +514,14 @@ export default function ParkingAssistant({
                     ) : null}
                   </View>
                 </View>
+                {!isLoadingSign && !selectedParkingSign.detailsError && selectedParkingSign.reminder ? (
+                  <ParkingReminderOptions
+                    reminder={selectedParkingSign.reminder}
+                    enabled={reminderSignId === selectedParkingSign.id}
+                    disabled={isSaving}
+                    onChange={enabled => setReminderSignId(enabled ? selectedParkingSign.id : null)}
+                  />
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   disabled={!canConfirmSign}
@@ -652,6 +672,14 @@ export default function ParkingAssistant({
     <View style={[styles.collapsedPanel, { bottom: insets.bottom + 12 }]}>
       {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
       <View style={styles.collapsedContent}>
+            {parkingNotice ? (
+              <View style={styles.notice}>
+                <Text accessibilityRole="alert" style={styles.noticeText}>{parkingNotice}</Text>
+                <Pressable accessibilityRole="button" onPress={() => setParkingNotice(null)}>
+                  <Text style={styles.noticeText}>Dismiss</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <Animated.View
               pointerEvents={isCarPickerOpen ? 'auto' : 'none'}
               style={[
@@ -776,6 +804,11 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
   },
+  notice: {
+    alignSelf: 'center', maxWidth: 480, padding: 12, borderRadius: 12,
+    backgroundColor: '#fff7ed', flexDirection: 'row', gap: 12,
+  },
+  noticeText: { color: '#9a3412', fontWeight: '600', flexShrink: 1 },
   collapsedContent: {
     alignItems: 'center',
     padding: 0,

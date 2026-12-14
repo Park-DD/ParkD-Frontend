@@ -2,24 +2,26 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { openURL } from 'expo-linking';
 import { parkingNoteLimit } from '../lib/parkingApi';
+import ParkingReminderOptions from './ParkingReminderOptions';
 
 function carName(car) {
   return car.name || [car.make, car.model].filter(Boolean).join(' ') || 'Parked car';
 }
 
 export default function FindParkedCar({
-  cars, carId, isSaving, isCached, onRetry, onCarMoved, onNoteSave, onCarSelect, onClose,
+  cars, carId, isSaving, isCached, onRetry, onCarMoved, onDetailsSave, onCarSelect, onClose,
 }) {
   const [directionsErrorCarId, setDirectionsErrorCarId] = useState(null);
   const [confirmingSpotId, setConfirmingSpotId] = useState(null);
   const [moveError, setMoveError] = useState(null);
   const [noteEditor, setNoteEditor] = useState(null);
   const [noteError, setNoteError] = useState(null);
+  const [reminderError, setReminderError] = useState(null);
   const car = cars.find(candidate => candidate.id === carId);
   if (!car) {
     return null;
   }
-  const { id: spotId, parkedAt, location, sign, note } = car.parking;
+  const { id: spotId, parkedAt, location, sign, note, reminderEnabled } = car.parking;
   const isEditingNote = noteEditor?.spotId === spotId && Boolean(noteEditor);
   const isConfirmingMove = confirmingSpotId === car.parking.id;
   const savedDate = new Date(parkedAt);
@@ -52,10 +54,19 @@ export default function FindParkedCar({
   const saveNote = async () => {
     setNoteError(null);
     try {
-      await onNoteSave(car, noteEditor.draft);
+      await onDetailsSave(car, { note: noteEditor.draft });
       setNoteEditor(null);
     } catch (error) {
       setNoteError(error instanceof Error ? error.message : 'Couldn’t save the parking note.');
+    }
+  };
+
+  const changeReminder = async enabled => {
+    setReminderError(null);
+    try {
+      await onDetailsSave(car, { reminderEnabled: enabled });
+    } catch (error) {
+      setReminderError(error instanceof Error ? error.message : 'Couldn’t update the reminder.');
     }
   };
 
@@ -94,6 +105,7 @@ export default function FindParkedCar({
                 setMoveError(null);
                 setNoteEditor(null);
                 setNoteError(null);
+                setReminderError(null);
                 onCarSelect(candidate.id);
               }}
               style={[styles.carChoice, candidate.id === car.id && styles.activeChoice]}
@@ -155,6 +167,15 @@ export default function FindParkedCar({
       {directionsErrorCarId === car.id ? (
         <Text accessibilityRole="alert" style={styles.error}>Couldn’t open walking directions. Try again.</Text>
       ) : null}
+      {sign && spotId && !isCached ? (
+        <ParkingReminderOptions
+          reminder={sign.reminder}
+          enabled={Boolean(reminderEnabled)}
+          disabled={isSaving}
+          onChange={enabled => void changeReminder(enabled)}
+        />
+      ) : null}
+      {reminderError ? <Text accessibilityRole="alert" style={styles.error}>{reminderError}</Text> : null}
       {car.parking.id && !isCached ? (
         <View style={styles.moveActions}>
           <Pressable

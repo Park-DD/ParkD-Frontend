@@ -20,6 +20,7 @@ The app source is JavaScript and JSX; the unused TypeScript starter files and Ty
 - `ParkingAssistant` coordinates parking actions. Current-location and map-picked spots share a pin preview before saving. The confirmation names the car and indicates when the save replaces its existing spot. GPS and manual spots save without a sign ID. A sign-based save stores the linked sign ID and its mapped location.
 - Tap a parked-car pin or **Find my car** to center the map on a saved spot and see when it was saved. Switch between parked cars in the panel, open walking directions in Google Maps, or confirm **I moved my car** to clear that car’s saved spot.
 - Add a note when saving a spot or edit it in **Find my car**. Signed-in accounts can view their last synced pins, notes, and coordinates offline. Parking changes and live maps require a connection. On web, the app page must already be open or available in the browser cache.
+- For supported NYC street-cleaning signs, enable **Email parking reminders** while saving or in **Find my car**. ParkD shows a warning when a spot saved after 7 p.m. has a restriction the next day. Email delivery requires the backend's scheduled reminder worker and a verified account email.
 - `useMapViewport` restores and persists the map center and zoom. Native uses SecureStore and web uses localStorage, with the same validated viewport shape.
 - `parkingApi` attaches the signed-in Clerk token to user/car requests. The backend remains the source of truth for cars and their current parking locations.
 
