@@ -65,6 +65,15 @@ export default function LocationMap({
     });
   }, [isParkingMode, location, parkingOrigin]);
 
+  const changeZoom = useCallback(amount => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    map.zoomTo(Math.max(0, Math.min(22, map.getZoom() + amount)), { duration: 250 });
+  }, []);
+
   const handleParkingSearchMove = useCallback(() => {
     if (!mapRef.current) {
       return;
@@ -224,6 +233,9 @@ export default function LocationMap({
         center: initialViewportRef.current?.center || initialCenter,
         zoom: initialViewportRef.current?.zoom ?? 9,
       });
+      map.scrollZoom.enable();
+      map.touchZoomRotate.enable();
+      map.doubleClickZoom.enable();
       mapRef.current = map;
       const stopFollowing = event => {
         if (event.originalEvent) {
@@ -471,6 +483,33 @@ export default function LocationMap({
   return (
     <>
       <div ref={mapContainerRef} style={styles.map} />
+      <div
+        style={{
+          ...styles.zoomControls,
+          bottom: isParkingMode
+            ? `calc(env(safe-area-inset-bottom, 0px) + ${parkingPanelHeight > 0
+              ? `${parkingPanelHeight}px`
+              : 'min(34dvh, 280px)'} + 64px)`
+            : 'calc(env(safe-area-inset-bottom, 0px) + 64px)',
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Zoom in"
+          onClick={() => changeZoom(1)}
+          style={styles.zoomButton}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom out"
+          onClick={() => changeZoom(-1)}
+          style={styles.zoomButton}
+        >
+          −
+        </button>
+      </div>
       <button
         type="button"
         aria-label={isParkingMode
@@ -533,6 +572,32 @@ const styles = {
     justifyContent: 'center',
     position: 'fixed',
     right: 16,
+    width: 44,
+  },
+  zoomControls: {
+    alignItems: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+    position: 'fixed',
+    right: 16,
+  },
+  zoomButton: {
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    border: 0,
+    borderRadius: 22,
+    boxShadow: '0 2px 8px #0003',
+    color: '#1f2937',
+    cursor: 'pointer',
+    display: 'flex',
+    fontFamily: 'system-ui, sans-serif',
+    fontSize: 28,
+    fontWeight: 500,
+    height: 44,
+    justifyContent: 'center',
+    lineHeight: '32px',
+    padding: 0,
     width: 44,
   },
   targetOuter: {

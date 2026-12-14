@@ -1,6 +1,6 @@
 # FrontendNative
 
-This Expo app runs the Mapbox map on iOS and Android using the native Mapbox SDK. The Expo web target uses Mapbox GL JS. The app requests foreground location access and shows a marker at your current position. It restores the last map position when available; the **My location** button recenters on you. Parking sign pins use NYC's mapped coordinates and are shown while choosing a parking spot. Selecting a pin zooms in and shows its sign rules. Save that spot, or save without a sign for private/off-street parking.
+This Expo app runs the Mapbox map on iOS and Android using the native Mapbox SDK. The Expo web target uses Mapbox GL JS. Zoom with a pinch or double-tap, or use the on-map **+** and **−** controls. The app requests foreground location access and shows a marker at your current position. It restores the last map position when available; the **My location** button recenters on you. Parking sign pins use NYC's mapped coordinates and are shown while choosing a parking spot. Selecting a pin zooms in and shows its sign rules. Save that spot, or save without a sign for private/off-street parking.
 
 ## Project structure
 

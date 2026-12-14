@@ -9,6 +9,14 @@ const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
 const parkingSignTileUrl = apiBaseUrl ? `${apiBaseUrl}/api/parking-signs/tiles/{z}/{x}/{y}.pbf` : null;
 const initialCenter = [-73.9855, 40.758];
 const mapStyle = 'mapbox://styles/mapbox/streets-v12';
+const mapGestureSettings = {
+  doubleTapToZoomInEnabled: true,
+  doubleTouchToZoomOutEnabled: true,
+  panEnabled: true,
+  pinchPanEnabled: true,
+  pinchZoomEnabled: true,
+  quickZoomEnabled: true,
+};
 
 function MapMessage({ title, detail }) {
   return (
@@ -40,6 +48,7 @@ export default function LocationMap({
   const [initializationFailed, setInitializationFailed] = useState(false);
   const cameraRef = useRef(null);
   const mapViewRef = useRef(null);
+  const zoomLevelRef = useRef(initialViewport?.zoom ?? 9);
   // Freeze the saved viewport for this map instance; location updates must not reset its camera.
   const [restoredViewport] = useState(initialViewport);
   const isFollowingLocation = useRef(!initialViewport);
@@ -51,6 +60,9 @@ export default function LocationMap({
   const { location } = useCurrentLocation();
   const { width, height } = useWindowDimensions();
   const hasValidMapSize = width > 0 && height > 0;
+  const recenterBottom = insets.bottom + (isParkingMode
+    ? (parkingPanelHeight || Math.min(height * 0.34, 280)) + 20
+    : 12);
 
   useEffect(() => {
     onLocationChange?.(location);
@@ -80,6 +92,9 @@ export default function LocationMap({
   const handleMapIdle = useCallback(state => {
     const center = state.properties.center;
     const zoom = state.properties.zoom;
+    if (Number.isFinite(zoom)) {
+      zoomLevelRef.current = zoom;
+    }
     if (
       center &&
       Number.isFinite(zoom) &&
@@ -94,6 +109,11 @@ export default function LocationMap({
     const [longitude, latitude] = center;
     onParkingSearchCenterChange?.({ latitude, longitude, zoom });
   }, [isParkingMode, onMapViewportChange, onParkingSearchCenterChange]);
+  const changeZoom = useCallback(amount => {
+    const zoom = Math.max(0, Math.min(22, zoomLevelRef.current + amount));
+    zoomLevelRef.current = zoom;
+    cameraRef.current?.zoomTo(zoom, 250);
+  }, []);
 
   const userLocationFeature = useMemo(() => (
     location
@@ -313,6 +333,9 @@ export default function LocationMap({
         ref={mapViewRef}
         style={[styles.map, { width, height }]}
         styleURL={mapStyle}
+        zoomEnabled
+        scrollEnabled
+        gestureSettings={mapGestureSettings}
         onCameraChanged={handleCameraChanged}
         onMapIdle={handleMapIdle}
         onPress={handleMapPress}
@@ -466,6 +489,24 @@ export default function LocationMap({
           </VectorSource>
         ) : null}
       </MapView>
+      <View style={[styles.zoomControls, { bottom: recenterBottom + 52 }]}>
+        <Pressable
+          accessibilityLabel="Zoom in"
+          accessibilityRole="button"
+          onPress={() => changeZoom(1)}
+          style={({ pressed }) => [styles.zoomButton, pressed && styles.zoomButtonPressed]}
+        >
+          <Text style={styles.zoomButtonText}>+</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Zoom out"
+          accessibilityRole="button"
+          onPress={() => changeZoom(-1)}
+          style={({ pressed }) => [styles.zoomButton, pressed && styles.zoomButtonPressed]}
+        >
+          <Text style={styles.zoomButtonText}>−</Text>
+        </Pressable>
+      </View>
       <Pressable
         accessibilityLabel={isParkingMode
           ? `Recenter on ${parkingOrigin?.label || 'parking start area'}`
@@ -476,11 +517,7 @@ export default function LocationMap({
         onPress={recenterOnLocation}
         style={({ pressed }) => [
           styles.recenterButton,
-          {
-            bottom: insets.bottom + (isParkingMode
-              ? (parkingPanelHeight || Math.min(height * 0.34, 280)) + 20
-              : 12),
-          },
+          { bottom: recenterBottom },
           !(isParkingMode ? parkingOrigin || location : location) && styles.recenterButtonDisabled,
           pressed && (isParkingMode ? parkingOrigin || location : location) && styles.recenterButtonPressed,
         ]}
@@ -518,6 +555,33 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 4,
+  },
+  zoomControls: {
+    position: 'absolute',
+    right: 16,
+    gap: 8,
+  },
+  zoomButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ffffff',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  zoomButtonPressed: {
+    backgroundColor: '#e5e7eb',
+  },
+  zoomButtonText: {
+    color: '#1f2937',
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: '500',
   },
   recenterButtonDisabled: {
     opacity: 0.55,
