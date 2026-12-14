@@ -21,7 +21,7 @@ The app source is JavaScript and JSX; the unused TypeScript starter files and Ty
 - Tap a parked-car pin or **Find my car** to center the map on a saved spot and see when it was saved. Switch between parked cars in the panel, open walking directions in Google Maps, or confirm **I moved my car** to clear that car’s saved spot.
 - Add a note when saving a spot or edit it in **Find my car**. Signed-in accounts can view their last synced pins, notes, and coordinates offline. Parking changes and live maps require a connection. On web, the app page must already be open or available in the browser cache.
 - For supported NYC street-cleaning signs, enable **Email parking reminders** while saving or in **Find my car**. ParkD shows a warning when a spot saved after 7 p.m. has a restriction the next day. Email delivery requires the backend's scheduled reminder worker and a verified account email.
-- `useMapViewport` restores and persists the map center and zoom. Native uses SecureStore and web uses localStorage, with the same validated viewport shape.
+- `useMapViewport` remembers the main map view as you pan, zoom, or recenter. On launch, it restores that area at neighborhood zoom or wider. With no saved view, the map centers on your location once if available. Native uses SecureStore and web uses localStorage.
 - `parkingApi` attaches the signed-in Clerk token to user/car requests. The backend remains the source of truth for cars and their current parking locations.
 
 ## Configure Mapbox
@@ -63,29 +63,55 @@ The backend needs its existing `DATABASE_URL`, the same app's `CLERK_PUBLISHABLE
 
 The iOS app target disables Xcode's user-script sandbox so the CocoaPods resource-copy phase can create its temporary resource list. CocoaPods targets retain their default sandbox settings.
 
-## Run on a device or simulator
+## Test ParkD on a real phone
 
-`@rnmapbox/maps` includes native code and does not run in Expo Go. Build and install the development app first:
+ParkD needs its own **FrontendNative development build** to load native Mapbox and Clerk code. Metro serves JavaScript and reloads it while you work. Even when Metro prints `Android Bundled`, the installed app still needs those native modules. Expo Application Services (EAS) can compile the Android installer in the cloud, so this workflow works without Android Studio or a USB cable. [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/)
 
-```bash
-npm run ios
-# or
-npm run android
-```
+### First-time EAS setup
 
-After the development app is installed, start Metro with:
+This checkout is already linked to an EAS project and has a `development` profile in `eas.json`. Repeat project setup only for a new, unlinked project. Run these commands from `FrontendNative`:
 
 ```bash
-npm start
+npx eas-cli@latest login
+npx eas-cli@latest build:configure
 ```
 
-Do not open this project in Expo Go. For browser development:
+1. Complete Expo sign-in in the Mac browser if prompted.
+2. Choose the Expo account that will manage the project and its builds. For this setup, we chose the personal `guarochief` account and accepted creation of `@guarochief/FrontendNative`.
+3. Choose **All** to configure cloud builds for Android and iOS, or **Android** if you only need Android. You can build and install either platform separately. [EAS setup](https://docs.expo.dev/build/setup/)
+
+### Build and install on Android
 
 ```bash
-npm run web
+npx eas-cli@latest build --platform android --profile development
 ```
 
-After signing in, the app opens the full-screen map. Native builds require the normal iOS or Android development toolchain.
+For a first Android build, accept **Generate a new Android Keystore?** if the app has no existing signing key. Expo stores the keystore and uses it to sign the APK. Reuse the existing upload key if this Android app is already published on Google Play. [EAS signing credentials](https://docs.expo.dev/app-signing/app-credentials/)
+
+When the build finishes, open the **EAS APK download link** on your Android phone and install the APK. The installed app appears as **FrontendNative**. [Install an EAS APK on a phone](https://docs.expo.dev/build-reference/apk/#physical-device)
+
+### Connect to Metro for everyday testing
+
+Keep your phone and computer on the same Wi-Fi network. From `FrontendNative`, run:
+
+```bash
+npm start -- --lan
+```
+
+Open **FrontendNative** and connect to Metro, or scan the new QR code. Use the **EAS link** to install the app and the **Metro QR code** to load your JavaScript in the installed app. JavaScript-only edits reload over Wi-Fi. Rebuild the development app after changes to native dependencies, Expo SDK version, or native configuration. [Use a development build](https://docs.expo.dev/develop/development-builds/use-development-builds/)
+
+| What you see | What to check |
+| --- | --- |
+| Android says no app can open `exp+frontendnative://` | Verify that **FrontendNative** is installed on the phone, then scan the Metro QR again. |
+| Metro prints `Unable to determine redirect location` | Stop Metro and rerun `npm start -- --lan --scheme exp+frontendnative` to set the development app's URL scheme explicitly. |
+| `@rnmapbox/maps native code not available` | Confirm the bundle is opening in **FrontendNative**. If it already is, rebuild and reinstall the app so it includes the native Mapbox module. |
+| The app opens but cars or parking signs fail to load | In the phone's browser, open `http://<computer-LAN-IP>:3000/health` to check the backend. Confirm `EXPO_PUBLIC_API_BASE_URL` uses that reachable address and restart Metro after any change. |
+
+### iPhone, local builds, and web
+
+For EAS on a real iPhone, use `npx eas-cli@latest build --platform ios --profile development`. Apple Developer Program membership is required for EAS device signing. A local Xcode build on a Mac can use a free Apple account for personal testing. [Expo development build options](https://docs.expo.dev/develop/development-builds/introduction/)
+
+Run `npm run ios` or `npm run android` for a local simulator or emulator build. Add `-- --device` to target a connected phone with the local toolchain. Use `npm run web` for browser development.
 
 ## Reading the frontend logs
 
