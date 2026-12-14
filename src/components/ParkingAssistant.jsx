@@ -1,8 +1,10 @@
+import CarIcon from './CarIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   ActivityIndicator,
-  Image,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,11 +14,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Motion, { FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import FindParkedCar from './FindParkedCar';
+import ParkingPanelScrollView from './ParkingPanelScrollView';
 import ParkingReminderOptions, { formatParkingDeadline } from './ParkingReminderOptions';
 import {
   clearParkingSpot,
-  getCarImageUrl,
   getParkingSignDetails,
   loadParkingState,
   parkingNoteLimit,
@@ -25,6 +28,9 @@ import {
   updateParkingDetails,
 } from '../lib/parkingApi';
 
+const finderEnter = FadeInDown.duration(180).withInitialValues({ transform: [{ translateY: 12 }] });
+const finderExit = FadeOut.duration(110);
+
 const sideNames = {
   E: 'East side',
   N: 'North side',
@@ -32,17 +38,12 @@ const sideNames = {
   W: 'West side',
 };
 const minimumParkingSearchZoom = 16;
-const carPlaceholderImage = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
+const carOptionHeight = 64;
+const carOptionGap = 8;
+const carPickerPadding = 12;
 
 function getCarName(car) {
   return car?.name || (car ? `${car.make} ${car.model}` : 'Your car');
-}
-
-function getCarImageSource(car, token) {
-  return {
-    uri: getCarImageUrl(car.imagePath),
-    headers: { Authorization: `Bearer ${token}` },
-  };
 }
 
 export default function ParkingAssistant({
@@ -82,13 +83,31 @@ export default function ParkingAssistant({
   const [parkingNote, setParkingNote] = useState('');
   const [reminderSignId, setReminderSignId] = useState(null);
   const [parkingNotice, setParkingNotice] = useState(null);
+  const reduceMotion = useReducedMotion();
+  const [showParkedList, setShowParkedList] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const finderVisible = !isParkingMode && Boolean(focusedParkedCar || (showParkedList && parkedCars.length));
+  if (showParkedList && (focusedParkedCar || !finderVisible)) {
+    setShowParkedList(false);
+  }
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', event => setKeyboardHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const [isCarPickerOpen, setIsCarPickerOpen] = useState(false);
   const [hasChosenCar, setHasChosenCar] = useState(false);
-  const [imageToken, setImageToken] = useState(null);
   const [pickerHeight] = useState(() => new Animated.Value(0));
   const getTokenRef = useRef(getToken);
   const cars = useMemo(() => parkingState?.cars ?? [], [parkingState?.cars]);
   const maxPickerHeight = Math.min(240, height * 0.36);
+  const carListHeight = Math.max(1, cars.length) * carOptionHeight
+    + Math.max(0, cars.length - 1) * carOptionGap
+    + carPickerPadding * 2;
   const activeCar = useMemo(
     () => parkingState?.cars.find(car => car.id === parkingState.activeParking?.carId) ?? null,
     [parkingState],
@@ -100,7 +119,7 @@ export default function ParkingAssistant({
   const displayCar = selectedCar || activeCar;
   const selectedCarName = getCarName(selectedCar);
   const confirmParkingLabel = selectedCar?.parking
-    ? `Replace ${selectedCarName}’s saved spot`
+    ? `Replace ${selectedCarName}’s spot`
     : `Save spot for ${selectedCarName}`;
   const canConfirmSign = selectedCar && !isSaving && !isLoadingSign
     && !selectedParkingSign?.detailsError
@@ -134,29 +153,7 @@ export default function ParkingAssistant({
   }, [applyParkingState, loadAttempts, parkingStateVersion, userId]);
 
   useEffect(() => {
-    if (!cars.some(car => car.imagePath)) {
-      return undefined;
-    }
-
-    let isMounted = true;
-    getTokenRef.current().then(token => {
-      if (isMounted) {
-        setImageToken(token);
-      }
-    }).catch(error => {
-      if (isMounted) {
-        setActionError(error instanceof Error ? error.message : 'Car photo could not be loaded.');
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [cars]);
-
-  useEffect(() => {
-    const targetHeight = isCarPickerOpen
-      ? Math.min(maxPickerHeight, Math.max(84, cars.length * 64 + 20))
-      : 0;
+    const targetHeight = isCarPickerOpen ? Math.min(maxPickerHeight, carListHeight) : 0;
     const animation = Animated.timing(pickerHeight, {
       toValue: targetHeight,
       duration: 220,
@@ -164,7 +161,7 @@ export default function ParkingAssistant({
     });
     animation.start();
     return () => animation.stop();
-  }, [cars.length, isCarPickerOpen, maxPickerHeight, pickerHeight]);
+  }, [carListHeight, isCarPickerOpen, maxPickerHeight, pickerHeight]);
 
   const closeCarPicker = useCallback(() => {
     setIsCarPickerOpen(false);
@@ -227,7 +224,6 @@ export default function ParkingAssistant({
     setParkingNotice(null);
     onSelectedParkingLocationChange(null);
     onPickingParkingLocationChange(false);
-    onParkingPanelHeightChange(0);
     setActionError(null);
     onParkingOriginChange({ ...location, label: 'Your location' });
     onParkingSearchCenterChange({ ...location, zoom: 18 });
@@ -275,7 +271,6 @@ export default function ParkingAssistant({
       }));
       setHasChosenCar(false);
       closeCarPicker();
-      onParkingPanelHeightChange(0);
       onParkedCarsChange?.(parkingState.cars.map(candidate => (
         candidate.id === car.id ? { ...candidate, parking } : candidate
       )).filter(candidate => candidate.parking));
@@ -300,7 +295,6 @@ export default function ParkingAssistant({
         activeParking: previous.activeParking?.carId === car.id ? null : previous.activeParking,
       }));
       onParkingSpotCleared(car.id);
-      onParkingPanelHeightChange(0);
     } catch (error) {
       if (error.cause?.response?.status === 409) {
         const state = await loadParkingState(getToken).catch(() => null);
@@ -350,7 +344,6 @@ export default function ParkingAssistant({
 
   const cancelParking = () => {
     onParkingModeChange(false);
-    onParkingPanelHeightChange(0);
     onParkingSignSelect(null);
     closeCarPicker();
     setActionError(null);
@@ -379,23 +372,35 @@ export default function ParkingAssistant({
     }
   };
 
+  const measureParkingPanel = event => onParkingPanelHeightChange(event.nativeEvent.layout.height);
+
   if (!parkingState && !loadError && !parkedCars.length) {
     return (
-      <View style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
+      <View onLayout={measureParkingPanel} style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
         <ActivityIndicator accessibilityLabel="Loading parking information" />
       </View>
     );
   }
 
-  if (!isParkingMode && focusedParkedCar) {
+  if (finderVisible) {
     return (
-      <View
-        onLayout={event => onParkingPanelHeightChange(event.nativeEvent.layout.height)}
-        style={[styles.panel, { bottom: insets.bottom + 12 }]}
+      <Motion.View
+        entering={reduceMotion ? undefined : finderEnter}
+        exiting={reduceMotion ? undefined : finderExit}
+        onLayout={measureParkingPanel}
+        style={[styles.panel, {
+          maxHeight: Math.min(height * 0.45, height - keyboardHeight - insets.top - 24),
+          bottom: Math.max(insets.bottom, keyboardHeight) + 12,
+        }]}
       >
         <FindParkedCar
           cars={parkedCars}
-          carId={focusedParkedCar.id}
+          key={focusedParkedCar?.id ?? 'list'}
+          carId={focusedParkedCar?.id}
+          onShowCars={() => {
+            onParkedCarSelect(null);
+            setShowParkedList(true);
+          }}
           isSaving={isSaving}
           isCached={isCachedParking}
           onRetry={loadError ? () => {
@@ -406,25 +411,20 @@ export default function ParkingAssistant({
           onDetailsSave={saveParkingDetails}
           onCarSelect={onParkedCarSelect}
           onClose={() => {
+            setShowParkedList(false);
             onParkedCarSelect(null);
-            onParkingPanelHeightChange(0);
           }}
         />
-      </View>
+      </Motion.View>
     );
   }
 
   return isParkingMode ? (
     <View
-      onLayout={event => onParkingPanelHeightChange(event.nativeEvent.layout.height)}
+      onLayout={measureParkingPanel}
       style={[styles.panel, { bottom: insets.bottom + 12 }]}
     >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-      >
+      <ParkingPanelScrollView contentContainerStyle={styles.content}>
         {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
             <View style={[styles.row, styles.parkingHeader]}>
               <View style={styles.parkingTitleGroup}>
@@ -481,15 +481,17 @@ export default function ParkingAssistant({
               <Text style={styles.mutedText}>Zoom in to load parking signs</Text>
             ) : null}
             {selectedParkingSign || selectedParkingLocation ? (
-              <TextInput
-                accessibilityLabel="Parking note"
-                editable={!isSaving}
-                maxLength={parkingNoteLimit}
-                placeholder="Parking note (optional)"
-                onChangeText={setParkingNote}
-                value={parkingNote}
-                style={styles.noteInput}
-              />
+              <View style={styles.noteField}>
+                <Text style={styles.mutedText}>Optional note</Text>
+                <TextInput
+                  accessibilityLabel="Optional parking note"
+                  editable={!isSaving}
+                  maxLength={parkingNoteLimit}
+                  onChangeText={setParkingNote}
+                  value={parkingNote}
+                  style={styles.noteInput}
+                />
+              </View>
             ) : null}
             {selectedParkingSign ? (
               <View style={styles.selectedSign}>
@@ -599,7 +601,7 @@ export default function ParkingAssistant({
                     <Text style={styles.selectedLocationIconText}>⌖</Text>
                   </View>
                   <View style={styles.locationOptionCopy}>
-                    <Text style={styles.selectedLocationTitle}>Check your parking pin</Text>
+                    <Text style={styles.selectedLocationTitle}>Confirm parking pin</Text>
                   </View>
                 </View>
                 <View style={[styles.row, styles.manualParkingActions]}>
@@ -616,7 +618,7 @@ export default function ParkingAssistant({
                       isSaving && styles.disabledButton,
                     ]}
                   >
-                    <Text style={styles.changeLocationButtonText}>Change</Text>
+                    <Text style={styles.changeLocationButtonText}>Move pin</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -666,26 +668,33 @@ export default function ParkingAssistant({
               </Pressable>
             ))}
             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
-      </ScrollView>
+      </ParkingPanelScrollView>
     </View>
   ) : (
-    <View style={[styles.collapsedPanel, { bottom: insets.bottom + 12 }]}>
+    <View pointerEvents="box-none" style={[styles.collapsedPanel, { bottom: insets.bottom + 12 }]}>
       {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
-      <View style={styles.collapsedContent}>
-            {parkingNotice ? (
-              <View style={styles.notice}>
-                <Text accessibilityRole="alert" style={styles.noticeText}>{parkingNotice}</Text>
-                <Pressable accessibilityRole="button" onPress={() => setParkingNotice(null)}>
-                  <Text style={styles.noticeText}>Dismiss</Text>
-                </Pressable>
-              </View>
-            ) : null}
+      <View pointerEvents="box-none" style={styles.collapsedContent}>
+        {parkingNotice ? (
+          <View style={styles.notice}>
+            <Text accessibilityRole="alert" style={styles.noticeText}>{parkingNotice}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setParkingNotice(null)}>
+              <Text style={styles.noticeText}>Dismiss</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <View pointerEvents="box-none" style={[styles.row, styles.collapsedRow]}>
+          <View pointerEvents="box-none" style={styles.parkControls}>
             <Animated.View
               pointerEvents={isCarPickerOpen ? 'auto' : 'none'}
               style={[
                 styles.carPicker,
                 {
                   height: pickerHeight,
+                  marginBottom: pickerHeight.interpolate({
+                    inputRange: [0, Math.min(32, maxPickerHeight)],
+                    outputRange: [0, 8],
+                    extrapolate: 'clamp',
+                  }),
                   opacity: pickerHeight.interpolate({
                     inputRange: [0, Math.min(32, maxPickerHeight)],
                     outputRange: [0, 1],
@@ -708,22 +717,7 @@ export default function ParkingAssistant({
                     onPress={() => void chooseCar(car)}
                     style={({ pressed }) => [styles.carOption, pressed && styles.carOptionPressed]}
                   >
-                    {car.imagePath && imageToken ? (
-                      <Image
-                        accessibilityLabel={`${getCarName(car)} photo`}
-                        source={getCarImageSource(car, imageToken)}
-                        style={styles.carImage}
-                      />
-                    ) : (
-                      <View style={[styles.carImage, styles.carImagePlaceholder]}>
-                        <Image
-                          accessibilityLabel="Car illustration"
-                          resizeMode="contain"
-                          source={carPlaceholderImage}
-                          style={styles.carPlaceholderImage}
-                        />
-                      </View>
-                    )}
+                    <CarIcon color={car.color} />
                     <Text numberOfLines={1} style={styles.carOptionName}>{getCarName(car)}</Text>
                     {car.id === parkingState?.selectedCarId ? (
                       <Text style={styles.selectedCheck}>✓</Text>
@@ -739,45 +733,47 @@ export default function ParkingAssistant({
                 )}
               </ScrollView>
             </Animated.View>
-            <View style={[styles.row, styles.collapsedRow]}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
-                accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving || isCachedParking }}
-                disabled={isSaving || isCachedParking}
-                onPress={() => {
-                  setActionError(null);
-                  setIsCarPickerOpen(open => !open);
-                }}
-                style={({ pressed }) => [
-                  styles.parkButton,
-                  (isSaving || isCachedParking) && styles.disabledButton,
-                  pressed && styles.pressedButton,
-                ]}
-              >
-                <Text numberOfLines={1} style={styles.primaryButtonText}>
-                  {hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
-                </Text>
-              </Pressable>
-              {parkedCars.length ? (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isSaving}
-                  onPress={() => {
-                    closeCarPicker();
-                    onParkedCarSelect(parkedCars[0].id);
-                  }}
-                  style={({ pressed }) => [
-                    styles.findCarButton,
-                    pressed && styles.carOptionPressed,
-                    isSaving && styles.disabledButton,
-                  ]}
-                >
-                  <Text style={styles.findCarLabel}>Find my car</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
+            <Pressable
+              onLayout={measureParkingPanel}
+              accessibilityRole="button"
+              accessibilityLabel={hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
+              accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving || isCachedParking }}
+              disabled={isSaving || isCachedParking}
+              onPress={() => {
+                setActionError(null);
+                setIsCarPickerOpen(open => !open);
+              }}
+              style={({ pressed }) => [
+                styles.parkButton,
+                (isSaving || isCachedParking) && styles.disabledButton,
+                pressed && styles.pressedButton,
+              ]}
+            >
+              <Text numberOfLines={1} style={styles.primaryButtonText}>
+                {hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
+              </Text>
+            </Pressable>
+          </View>
+          {parkedCars.length ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={isSaving}
+              onPress={() => {
+                closeCarPicker();
+                if (parkedCars.length === 1) onParkedCarSelect(parkedCars[0].id);
+                else setShowParkedList(true);
+              }}
+              style={({ pressed }) => [
+                styles.findCarButton,
+                pressed && styles.carOptionPressed,
+                isSaving && styles.disabledButton,
+              ]}
+            >
+              <Text style={styles.findCarLabel}>Find my car</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
       </View>
     </View>
   );
@@ -818,12 +814,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
   },
-  scroll: {
-    flexGrow: 0,
-  },
   content: {
     padding: 14,
     gap: 10,
+  },
+  noteField: {
+    gap: 4,
   },
   noteInput: {
     minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: '#d1d5db',
@@ -912,11 +908,16 @@ const styles = StyleSheet.create({
   },
   collapsedRow: {
     width: '100%',
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    flexWrap: 'wrap',
+  },
+  parkControls: {
+    width: 190,
+    flexShrink: 1,
   },
   findCarButton: {
     minHeight: 56,
+    flexShrink: 1,
     justifyContent: 'center',
     paddingHorizontal: 16,
     borderRadius: 28,
@@ -927,15 +928,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  carImage: {
-    width: 64,
-    height: 64,
-    borderRadius: 10,
-    backgroundColor: '#e5e7eb',
-  },
   carPicker: {
-    width: '100%',
-    maxWidth: 320,
     overflow: 'hidden',
     borderRadius: 18,
     backgroundColor: '#ffffff',
@@ -946,33 +939,21 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   carPickerContent: {
-    padding: 8,
+    padding: carPickerPadding,
+    gap: carOptionGap,
   },
   carListScroll: {
     flex: 1,
   },
   carOption: {
-    minHeight: 72,
+    minHeight: carOptionHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 8,
+    gap: 8,
     borderRadius: 12,
   },
   carOptionPressed: {
     backgroundColor: '#eff6ff',
-  },
-  carImagePlaceholder: {
-    width: 64,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#eef2f7',
-  },
-  carPlaceholderImage: {
-    width: 62,
-    height: 52,
-    tintColor: '#334155',
   },
   carOptionName: {
     flex: 1,
@@ -986,11 +967,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   emptyCars: {
-    minHeight: 80,
+    minHeight: carOptionHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
   },
   addCarText: {
     color: '#2563eb',
@@ -998,9 +978,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   parkButton: {
-    minWidth: 190,
     minHeight: 56,
-    maxWidth: 320,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1013,11 +991,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.22,
     shadowRadius: 8,
     elevation: 6,
-  },
-  parkButtonImage: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
   },
   heading: {
     color: '#111827',
@@ -1237,30 +1210,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   manualParkingActions: {
+    alignItems: 'stretch',
     gap: 8,
   },
   changeLocationButton: {
-    minHeight: 42,
+    minHeight: 44,
+    maxWidth: '40%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
     borderRadius: 12,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: '#ffffff',
   },
   changeLocationButtonPressed: {
-    backgroundColor: '#d1d5db',
+    backgroundColor: '#eff6ff',
   },
   changeLocationButtonText: {
-    color: '#374151',
-    fontSize: 13,
-    fontWeight: '600',
+    color: '#1d4ed8',
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   confirmParkingButton: {
     flex: 1,
-    minHeight: 42,
+    minWidth: 0,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: '#2563eb',
   },
