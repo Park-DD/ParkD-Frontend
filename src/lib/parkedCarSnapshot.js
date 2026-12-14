@@ -3,8 +3,8 @@ export function parkedCarCacheKey(userId) {
 }
 
 export function serializeParkedCars(cars) {
-  return JSON.stringify(cars.map(({ id, name, make, model, parking }) => ({
-    id, name, make, model,
+  return JSON.stringify(cars.map(({ id, name, make, model, color, parking }) => ({
+    id, name, make, model, color,
     parking: {
       id: parking.id, parkedAt: parking.parkedAt, location: parking.location, note: parking.note,
       sign: parking.sign?.street ? { street: parking.sign.street } : null,

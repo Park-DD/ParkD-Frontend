@@ -5,7 +5,7 @@ import { parkedCarCacheKey, readParkedCars, serializeParkedCars } from '../src/l
 const parkedCar = {
   id: 'car-id',
   name: 'Civic',
-  imagePath: '/private/photo',
+  color: 'Teal',
   parking: {
     id: 'spot-id',
     parkedAt: '2026-12-14T01:00:00.000Z',
@@ -20,7 +20,7 @@ test('caches a car’s pin, time, note and street with a separate key per accoun
   assert.equal(restored.parking.note, parkedCar.parking.note);
   assert.deepEqual(restored.parking.location, parkedCar.parking.location);
   assert.deepEqual(restored.parking.sign, { street: 'Test Street' });
-  assert.equal(restored.imagePath, undefined);
+  assert.equal(restored.color, parkedCar.color);
   assert.notEqual(parkedCarCacheKey('account-one'), parkedCarCacheKey('account-two'));
   assert.deepEqual(readParkedCars(serializeParkedCars([])), []);
 });
@@ -30,4 +30,12 @@ test('rejects malformed snapshots and invalid map coordinates', () => {
   assert.throws(() => readParkedCars('{"cars":[]}'));
   const invalid = { ...parkedCar, parking: { ...parkedCar.parking, location: { latitude: 91, longitude: 0 } } };
   assert.throws(() => readParkedCars(serializeParkedCars([invalid])), /invalid/);
+});
+
+test('legacy colors have a safe default and light cars use dark labels', async () => {
+  const { carPaint, carColorName } = await import('../src/lib/carColors.js');
+  assert.equal(carColorName(' GREY '), 'Gray');
+  assert.equal(carColorName('unknown'), 'Blue');
+  assert.equal(carColorName(undefined), 'Blue');
+  assert.notEqual(carPaint('White').ink, carPaint('Black').ink);
 });
