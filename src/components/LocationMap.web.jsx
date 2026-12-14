@@ -1,6 +1,8 @@
+import { carPaint } from '../lib/carColors';
 import mapboxgl from 'mapbox-gl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useCurrentLocation from '../hooks/useCurrentLocation';
+import { getStartupMapViewport, neighborhoodZoom } from '../lib/mapStartupViewport';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import './LocationMap.web.css';
 
@@ -8,7 +10,6 @@ const accessToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
 const parkingSignTileUrl = apiBaseUrl ? `${apiBaseUrl}/api/parking-signs/tiles/{z}/{x}/{y}.pbf` : null;
 const mapStyle = 'mapbox://styles/mapbox/streets-v12';
-const initialCenter = [-73.9855, 40.758];
 const configurationError = !accessToken
   ? 'Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN to load the map.'
   : !accessToken.startsWith('pk.')
@@ -35,19 +36,17 @@ export default function LocationMap({
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   // Keep the camera's boot position stable while the live GPS location continues updating.
-  const initialViewportRef = useRef(initialViewport);
+  const [initialCamera] = useState(() => getStartupMapViewport(initialViewport));
   const locationMarkerRef = useRef(null);
   const parkedCarMarkersRef = useRef(new Map());
-  const isFollowingLocation = useRef(!initialViewport);
-  const hasInitialCameraPositioned = useRef(Boolean(initialViewport));
-  const hasUserMovedMap = useRef(false);
+  const shouldCenterOnLocation = useRef(!initialViewport);
+  const shouldSaveViewport = useRef(false);
   const wasParkingMode = useRef(false);
-  const hasInitialParkingView = useRef(false);
   const { location } = useCurrentLocation();
   const [error, setError] = useState(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const panelOffset = isParkingMode || focusedParkedCar
-    ? `${parkingPanelHeight > 0 ? `${parkingPanelHeight}px` : 'min(34dvh, 280px)'} + 20px`
+  const panelOffset = parkingPanelHeight > 0
+    ? `${parkingPanelHeight + 20}px`
     : '12px';
 
   useEffect(() => {
@@ -60,14 +59,13 @@ export default function LocationMap({
       return;
     }
 
-    isFollowingLocation.current = !isParkingMode;
-    hasInitialCameraPositioned.current = true;
+    shouldCenterOnLocation.current = false;
     mapRef.current.easeTo({
       center: [center.longitude, center.latitude],
-      zoom: isParkingMode ? 18 : 15,
+      zoom: isParkingMode ? 18 : neighborhoodZoom,
       duration: 500,
-    });
-  }, [isParkingMode, location, parkingOrigin]);
+    }, { saveMainViewport: !isParkingMode && !focusedParkedCar });
+  }, [focusedParkedCar, isParkingMode, location, parkingOrigin]);
 
   const changeZoom = useCallback(amount => {
     const map = mapRef.current;
@@ -75,8 +73,10 @@ export default function LocationMap({
       return;
     }
 
-    map.zoomTo(Math.max(0, Math.min(22, map.getZoom() + amount)), { duration: 250 });
-  }, []);
+    shouldCenterOnLocation.current = false;
+    const zoom = Math.max(0, Math.min(22, map.getZoom() + amount));
+    map.zoomTo(zoom, { duration: 250 }, { saveMainViewport: !isParkingMode && !focusedParkedCar });
+  }, [focusedParkedCar, isParkingMode]);
 
   const handleParkingSearchMove = useCallback(() => {
     if (!mapRef.current) {
@@ -110,24 +110,47 @@ export default function LocationMap({
       return undefined;
     }
 
-    const saveViewport = event => {
-      if (event?.originalEvent) {
-        hasUserMovedMap.current = true;
+    const markGesture = () => {
+      shouldCenterOnLocation.current = false;
+      shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
+    };
+    const handleZoomStart = event => {
+      if (event.originalEvent) {
+        markGesture();
       }
-      if (!hasInitialCameraPositioned.current && !hasUserMovedMap.current) {
+    };
+    const saveViewport = event => {
+      if (!shouldSaveViewport.current && !event.saveMainViewport) {
         return;
       }
-      // Do not save Mapbox's default camera before startup centering or a user gesture.
+      shouldSaveViewport.current = false;
+      if (isParkingMode || focusedParkedCar) {
+        return;
+      }
       const center = map.getCenter();
       onMapViewportChange?.({
         center: [center.lng, center.lat],
         zoom: map.getZoom(),
       });
     };
+    map.on('dragstart', markGesture);
+    map.on('zoomstart', handleZoomStart);
     map.on('moveend', saveViewport);
-    saveViewport();
-    return () => map.off('moveend', saveViewport);
-  }, [isMapLoaded, onMapViewportChange]);
+    return () => {
+      map.off('dragstart', markGesture);
+      map.off('zoomstart', handleZoomStart);
+      map.off('moveend', saveViewport);
+    };
+  }, [focusedParkedCar, isMapLoaded, isParkingMode, onMapViewportChange]);
+
+  useEffect(() => {
+    if (isParkingMode || focusedParkedCar) {
+      shouldCenterOnLocation.current = false;
+      shouldSaveViewport.current = false;
+    } else if (shouldCenterOnLocation.current && isMapLoaded && location) {
+      recenterOnLocation();
+    }
+  }, [focusedParkedCar, isMapLoaded, isParkingMode, location, recenterOnLocation]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -151,9 +174,6 @@ export default function LocationMap({
       if (!marker) {
         const markerElement = document.createElement('button');
         markerElement.type = 'button';
-        markerElement.setAttribute('aria-label', `${car.name || 'Car'} parked here`);
-        markerElement.title = `${car.name || 'Car'} parked here`;
-        markerElement.textContent = car.name?.slice(0, 1) || 'P';
         Object.assign(markerElement.style, {
           width: '30px',
           height: '30px',
@@ -175,9 +195,15 @@ export default function LocationMap({
         markers.set(car.id, marker);
       }
       const element = marker.getElement();
+      element.setAttribute('aria-label', `${car.name || 'Car'} parked here`);
+      element.title = `${car.name || 'Car'} parked here`;
+      element.textContent = car.name?.slice(0, 1) || 'P';
       const isFocused = focusedParkedCar?.id === car.id;
       element.setAttribute('aria-pressed', String(isFocused));
-      element.style.backgroundColor = isFocused ? '#1d4ed8' : '#16a34a';
+      const { paint, ink } = carPaint(car.color);
+      element.style.backgroundColor = paint;
+      element.style.color = ink;
+      element.style.border = isFocused ? '4px solid #1d4ed8' : '1px solid #94a3b8';
       element.style.pointerEvents = isParkingMode ? 'none' : 'auto';
       element.disabled = isParkingMode;
       element.onclick = event => {
@@ -185,21 +211,6 @@ export default function LocationMap({
         onParkedCarSelect?.(car.id);
       };
       marker.setLngLat(coordinates).addTo(map);
-    }
-
-    // Fit existing parked cars only on first launch, never over a restored or user-moved view.
-    if (carsWithParking.length && !initialViewportRef.current && !hasUserMovedMap.current && !hasInitialParkingView.current) {
-      hasInitialParkingView.current = true;
-      hasInitialCameraPositioned.current = true;
-      isFollowingLocation.current = false;
-      const center = carsWithParking.reduce(
-        (total, car) => [
-          total[0] + car.parking.location.longitude,
-          total[1] + car.parking.location.latitude,
-        ],
-        [0, 0],
-      ).map(value => value / carsWithParking.length);
-      map.easeTo({ center, zoom: carsWithParking.length === 1 ? 17 : 12, duration: 700 });
     }
   }, [focusedParkedCar?.id, isMapLoaded, isParkingMode, onParkedCarSelect, parkedCars]);
 
@@ -209,7 +220,6 @@ export default function LocationMap({
       return;
     }
 
-    isFollowingLocation.current = false;
     mapRef.current.easeTo({
       center: [center.longitude, center.latitude],
       zoom: 18,
@@ -240,26 +250,12 @@ export default function LocationMap({
       map = new mapboxgl.Map({
         container: mapContainerRef.current,
         style: mapStyle,
-        center: initialViewportRef.current?.center || initialCenter,
-        zoom: initialViewportRef.current?.zoom ?? 9,
+        ...initialCamera,
       });
       map.scrollZoom.enable();
       map.touchZoomRotate.enable();
       map.doubleClickZoom.enable();
       mapRef.current = map;
-      const stopFollowing = event => {
-        if (event.originalEvent) {
-          hasUserMovedMap.current = true;
-          isFollowingLocation.current = false;
-        }
-      };
-
-      const stopFollowingForDrag = () => {
-        hasUserMovedMap.current = true;
-        isFollowingLocation.current = false;
-      };
-      map.on('dragstart', stopFollowingForDrag);
-      map.on('zoomstart', stopFollowing);
       map.on('load', () => {
         if (parkingSignTileUrl) {
           map.addSource('parking-signs', {
@@ -361,7 +357,7 @@ export default function LocationMap({
       mapRef.current = null;
       map?.remove();
     };
-  }, []);
+  }, [initialCamera]);
 
   useEffect(() => {
     const source = mapRef.current?.getSource('picked-parking-location');
@@ -388,8 +384,6 @@ export default function LocationMap({
       return;
     }
     const { latitude, longitude } = focusedParkedCar.location;
-    hasInitialCameraPositioned.current = true;
-    isFollowingLocation.current = false;
     mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 18, duration: 450 });
   }, [focusedParkedCar, isMapLoaded, isParkingMode]);
 
@@ -493,13 +487,7 @@ export default function LocationMap({
         .setLngLat(coordinates)
         .addTo(map);
     }
-
-    if (!hasInitialCameraPositioned.current && isFollowingLocation.current && !parkedCars.length) {
-      hasInitialCameraPositioned.current = true;
-      recenterOnLocation();
-      isFollowingLocation.current = false;
-    }
-  }, [initialViewport, isMapLoaded, location, parkedCars.length, recenterOnLocation]);
+  }, [isMapLoaded, location]);
 
   if (configurationError || error) {
     return (

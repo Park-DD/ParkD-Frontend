@@ -1,14 +1,15 @@
+import { carPaint } from '../lib/carColors';
 import Mapbox, { Camera, CircleLayer, Logger, MapView, ShapeSource, SymbolLayer, VectorSource } from '@rnmapbox/maps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useCurrentLocation from '../hooks/useCurrentLocation';
+import { getStartupMapViewport, neighborhoodZoom } from '../lib/mapStartupViewport';
 
 const accessToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
 const debugMapbox = __DEV__ && process.env.EXPO_PUBLIC_MAPBOX_DEBUG === '1';
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
 const parkingSignTileUrl = apiBaseUrl ? `${apiBaseUrl}/api/parking-signs/tiles/{z}/{x}/{y}.pbf` : null;
-const initialCenter = [-73.9855, 40.758];
 const mapStyle = 'mapbox://styles/mapbox/streets-v12';
 const mapGestureSettings = {
   doubleTapToZoomInEnabled: true,
@@ -50,20 +51,20 @@ export default function LocationMap({
   const [initializationFailed, setInitializationFailed] = useState(false);
   const cameraRef = useRef(null);
   const mapViewRef = useRef(null);
-  const zoomLevelRef = useRef(initialViewport?.zoom ?? 9);
-  // Freeze the saved viewport for this map instance; location updates must not reset its camera.
-  const [restoredViewport] = useState(initialViewport);
-  const isFollowingLocation = useRef(!initialViewport);
-  const hasInitialCameraPositioned = useRef(Boolean(initialViewport));
-  const hasUserMovedMap = useRef(false);
+  const [initialCamera] = useState(() => {
+    const { center, zoom } = getStartupMapViewport(initialViewport);
+    return { centerCoordinate: center, zoomLevel: zoom };
+  });
+  const zoomLevelRef = useRef(initialCamera.zoomLevel);
+  const shouldCenterOnLocation = useRef(!initialViewport);
+  const shouldSaveViewport = useRef(false);
   const wasParkingMode = useRef(false);
-  const hasInitialParkingView = useRef(false);
   const insets = useSafeAreaInsets();
   const { location } = useCurrentLocation();
   const { width, height } = useWindowDimensions();
   const hasValidMapSize = width > 0 && height > 0;
-  const recenterBottom = insets.bottom + (isParkingMode || focusedParkedCar
-    ? (parkingPanelHeight || Math.min(height * 0.34, 280)) + 20
+  const recenterBottom = insets.bottom + (parkingPanelHeight > 0
+    ? parkingPanelHeight + 20
     : 12);
 
   useEffect(() => {
@@ -76,33 +77,33 @@ export default function LocationMap({
       return;
     }
 
-    isFollowingLocation.current = !isParkingMode;
-    hasInitialCameraPositioned.current = true;
+    shouldCenterOnLocation.current = false;
+    shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
     cameraRef.current?.setCamera({
       centerCoordinate: [center.longitude, center.latitude],
-      zoomLevel: isParkingMode ? 18 : 15,
+      zoomLevel: isParkingMode ? 18 : neighborhoodZoom,
+      animationMode: 'easeTo',
       animationDuration: 500,
     });
-  }, [isParkingMode, location, parkingOrigin]);
+  }, [focusedParkedCar, isParkingMode, location, parkingOrigin]);
 
   const handleCameraChanged = useCallback(state => {
     if (state.gestures?.isGestureActive) {
-      hasUserMovedMap.current = true;
-      isFollowingLocation.current = false;
+      shouldCenterOnLocation.current = false;
+      shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
     }
-  }, []);
+  }, [focusedParkedCar, isParkingMode]);
   const handleMapIdle = useCallback(state => {
     const center = state.properties.center;
     const zoom = state.properties.zoom;
     if (Number.isFinite(zoom)) {
       zoomLevelRef.current = zoom;
     }
-    if (
-      center &&
-      Number.isFinite(zoom) &&
-      (hasInitialCameraPositioned.current || hasUserMovedMap.current)
-    ) {
-      onMapViewportChange?.({ center, zoom });
+    if (center && Number.isFinite(zoom) && shouldSaveViewport.current) {
+      shouldSaveViewport.current = false;
+      if (!isParkingMode && !focusedParkedCar) {
+        onMapViewportChange?.({ center, zoom });
+      }
     }
     if (!isParkingMode || !center) {
       return;
@@ -110,12 +111,14 @@ export default function LocationMap({
 
     const [longitude, latitude] = center;
     onParkingSearchCenterChange?.({ latitude, longitude, zoom });
-  }, [isParkingMode, onMapViewportChange, onParkingSearchCenterChange]);
+  }, [focusedParkedCar, isParkingMode, onMapViewportChange, onParkingSearchCenterChange]);
   const changeZoom = useCallback(amount => {
+    shouldCenterOnLocation.current = false;
+    shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
     const zoom = Math.max(0, Math.min(22, zoomLevelRef.current + amount));
     zoomLevelRef.current = zoom;
     cameraRef.current?.zoomTo(zoom, 250);
-  }, []);
+  }, [focusedParkedCar, isParkingMode]);
 
   const userLocationFeature = useMemo(() => (
     location
@@ -150,6 +153,7 @@ export default function LocationMap({
         id: car.id,
         properties: {
           carId: car.id,
+          ...carPaint(car.color),
           initial: car.name?.slice(0, 1) || 'P',
           label: car.name || 'Parked car',
         },
@@ -195,42 +199,13 @@ export default function LocationMap({
   }, []);
 
   useEffect(() => {
-    // Only the first launch without a saved viewport may auto-center on the user's location.
-    if (
-      !hasInitialCameraPositioned.current &&
-      isMapboxReady &&
-      hasValidMapSize &&
-      location &&
-      !parkedCarsFeatureCollection.features.length &&
-      isFollowingLocation.current
-    ) {
-      hasInitialCameraPositioned.current = true;
+    if (isParkingMode || focusedParkedCar) {
+      shouldCenterOnLocation.current = false;
+      shouldSaveViewport.current = false;
+    } else if (shouldCenterOnLocation.current && isMapboxReady && hasValidMapSize && location) {
       recenterOnLocation();
-      isFollowingLocation.current = false;
     }
-  }, [hasValidMapSize, isMapboxReady, location, parkedCarsFeatureCollection, recenterOnLocation]);
-
-  useEffect(() => {
-    // If there is no saved viewport, show the user's existing parked cars on first launch.
-    const features = parkedCarsFeatureCollection.features;
-    if (restoredViewport || hasUserMovedMap.current || !isMapboxReady || !hasValidMapSize || !features.length || hasInitialParkingView.current) {
-      return;
-    }
-
-    hasInitialParkingView.current = true;
-    hasInitialCameraPositioned.current = true;
-    isFollowingLocation.current = false;
-    const coordinates = features.map(feature => feature.geometry.coordinates);
-    const center = coordinates.reduce(
-      (total, [longitude, latitude]) => [total[0] + longitude, total[1] + latitude],
-      [0, 0],
-    ).map(value => value / coordinates.length);
-    cameraRef.current?.setCamera({
-      centerCoordinate: center,
-      zoomLevel: coordinates.length === 1 ? 17 : 12,
-      animationDuration: 700,
-    });
-  }, [hasValidMapSize, isMapboxReady, parkedCarsFeatureCollection, restoredViewport]);
+  }, [focusedParkedCar, hasValidMapSize, isMapboxReady, isParkingMode, location, recenterOnLocation]);
 
   useEffect(() => {
     if (!isParkingMode) {
@@ -239,7 +214,6 @@ export default function LocationMap({
     }
 
     if (!wasParkingMode.current && isMapboxReady && hasValidMapSize && (parkingSearchCenter || location)) {
-      isFollowingLocation.current = false;
       cameraRef.current?.setCamera({
         centerCoordinate: parkingSearchCenter
           ? [parkingSearchCenter.longitude, parkingSearchCenter.latitude]
@@ -265,8 +239,6 @@ export default function LocationMap({
       return;
     }
     const { latitude, longitude } = focusedParkedCar.location;
-    hasInitialCameraPositioned.current = true;
-    isFollowingLocation.current = false;
     cameraRef.current?.setCamera({
       centerCoordinate: [longitude, latitude],
       zoomLevel: 18,
@@ -373,8 +345,7 @@ export default function LocationMap({
       >
         <Camera
           ref={cameraRef}
-          centerCoordinate={restoredViewport?.center || initialCenter}
-          zoomLevel={restoredViewport?.zoom ?? 9}
+          defaultSettings={initialCamera}
         />
         {userLocationFeature ? (
           <ShapeSource id="current-location" shape={userLocationFeature}>
@@ -420,7 +391,7 @@ export default function LocationMap({
             <CircleLayer
               id="parked-cars-halo"
               style={{
-                circleColor: '#16a34a',
+                circleColor: ['get', 'paint'],
                 circleOpacity: 0.22,
                 circleRadius: 22,
               }}
@@ -428,17 +399,17 @@ export default function LocationMap({
             <CircleLayer
               id="parked-cars-marker"
               style={{
-                circleColor: ['case', ['==', ['get', 'carId'], focusedParkedCar?.id || ''], '#1d4ed8', '#16a34a'],
+                circleColor: ['get', 'paint'],
                 circleRadius: 15,
-                circleStrokeColor: '#ffffff',
-                circleStrokeWidth: 3,
+                circleStrokeColor: ['case', ['==', ['get', 'carId'], focusedParkedCar?.id || ''], '#1d4ed8', '#94a3b8'],
+                circleStrokeWidth: ['case', ['==', ['get', 'carId'], focusedParkedCar?.id || ''], 4, 1],
               }}
             />
             <SymbolLayer
               id="parked-cars-initial"
               style={{
                 textField: ['get', 'initial'],
-                textColor: '#ffffff',
+                textColor: ['get', 'ink'],
                 textSize: 14,
                 textFont: ['DIN Offc Pro Bold', 'Arial Unicode MS Bold'],
                 textAllowOverlap: true,
