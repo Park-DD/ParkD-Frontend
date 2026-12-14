@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfilePhoto from '../components/ProfilePhoto';
+import AdminImports from './AdminImports';
 import AccountSettings from './AccountSettings';
 
 function EditName({ user, onDone }) {
@@ -47,6 +48,7 @@ export default function AccountScreen({ page, setPage, user }) {
   const insets = useSafeAreaInsets();
   const close = () => setPage(null);
   const back = () => setPage('profile');
+  const admin = user?.publicMetadata?.role === 'admin';
   const email = user?.primaryEmailAddress;
   const details = [
     ['Email', email?.emailAddress],
@@ -58,7 +60,9 @@ export default function AccountScreen({ page, setPage, user }) {
   return (
     <Modal animationType="slide" presentationStyle="fullScreen" visible={Boolean(page)}
       onRequestClose={page === 'profile' ? close : back}>
-      {page === 'settings' ? (
+      {admin && page === 'admin' ? (
+        <AdminImports key={user.id} onBack={back} />
+      ) : page === 'settings' ? (
         <AccountSettings user={user} onBack={back} onClose={close} />
       ) : (
         <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -102,6 +106,16 @@ export default function AccountScreen({ page, setPage, user }) {
               </View>
               <Text style={styles.cross}>›</Text>
             </Pressable>
+            {admin && (
+              <Pressable accessibilityRole="button" onPress={() => setPage('admin')}
+                style={({ pressed }) => [styles.card, styles.row, { marginTop: 14 }, pressed && styles.pressed]}>
+                <View style={styles.rowBody}>
+                  <Text style={styles.value}>Admin dashboard</Text>
+                  <Text style={styles.label}>Import parking signs from a CSV</Text>
+                </View>
+                <Text style={styles.cross}>›</Text>
+              </Pressable>
+            )}
           </ScrollView>
         </View>
       )}

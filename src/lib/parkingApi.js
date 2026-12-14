@@ -123,3 +123,31 @@ export async function getParkingSignDetails(signId) {
     throw error;
   }
 }
+
+export function adminImportRequest(getToken, id, action = '', body) {
+  return request(getToken, '/api/admin/imports/' + id + action, {
+    method: action ? 'POST' : 'GET',
+    body: body && JSON.stringify(body),
+  });
+}
+
+export async function uploadSignCsv(getToken, file) {
+  const token = await getToken();
+  if (!token) throw new Error('Sign in again to import signs.');
+  const url = getApiBaseUrl() + '/api/admin/imports';
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'text/csv' };
+  // Native file uploads avoid copying a city export into the JS heap.
+  const native = typeof file.upload === 'function';
+  const response = native
+    ? await file.upload(url, { headers })
+    : await fetch(url, { method: 'POST', headers, body: file });
+  let result;
+  try { result = native ? JSON.parse(response.body) : await response.json(); }
+  catch { throw new Error('Upload failed. Check the server upload limit.'); }
+  if (response.status !== 200 || !result?.id) throw new Error(result?.error || 'Upload failed. Check file size and access.');
+  return result;
+}
+
+export function discardImport(getToken, id) {
+  return request(getToken, '/api/admin/imports/' + id, { method: 'DELETE' });
+}
