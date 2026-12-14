@@ -25,6 +25,7 @@ export default function HomeScreen() {
   const [selectedParkingLocation, setSelectedParkingLocation] = useState(null);
   const [selectedParkedCarId, setSelectedParkedCarId] = useState(null);
   const [parkedCars, setParkedCars] = useState([]);
+  const [parkingStateVersion, setParkingStateVersion] = useState(0);
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
   const [isCarsOpen, setIsCarsOpen] = useState(false);
@@ -43,6 +44,10 @@ export default function HomeScreen() {
       const zoomChangedEnough = Math.abs(nextCenter.zoom - previous.zoom) >= 0.5;
       return crossesSearchZoomThreshold || centerMovedEnough || zoomChangedEnough ? nextCenter : previous;
     });
+  }, []);
+  const handleCarDeleted = useCallback(carId => {
+    setParkedCars(cars => cars.filter(car => car.id !== carId));
+    setParkingStateVersion(version => version + 1);
   }, []);
 
   if (!isLoaded) {
@@ -69,6 +74,7 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <LocationMap
         isParkingMode={isParkingMode}
+        parkingStateVersion={parkingStateVersion}
         parkingPanelHeight={parkingPanelHeight}
         parkingOrigin={parkingOrigin}
         isPickingParkingLocation={isPickingParkingLocation}
@@ -156,7 +162,12 @@ export default function HomeScreen() {
         presentationStyle="fullScreen"
         visible={isCarsOpen}
       >
-        <ProfileScreen userId={userId} getToken={getToken} onBack={() => setIsCarsOpen(false)} />
+        <ProfileScreen
+          userId={userId}
+          getToken={getToken}
+          onBack={() => setIsCarsOpen(false)}
+          onCarDeleted={handleCarDeleted}
+        />
       </Modal>
     </View>
   );

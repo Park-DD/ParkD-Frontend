@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createCar,
+  deleteCar as deleteCarRequest,
   getCarImageUrl,
   loadParkingState,
   selectParkingCar,
@@ -22,7 +24,30 @@ import {
 const carPlaceholderImage = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
 const emptyCar = { name: '', make: '', model: '', color: '' };
 
-export default function ProfileScreen({ userId, getToken, onBack }) {
+function PencilIcon() {
+  return (
+    <View style={styles.pencilIcon} accessibilityElementsHidden>
+      <View style={styles.pencilShaft} />
+      <View style={styles.pencilTip} />
+    </View>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <View style={styles.trashIcon} accessibilityElementsHidden>
+      <View style={styles.trashHandle} />
+      <View style={styles.trashLid} />
+      <View style={styles.trashBody}>
+        <View style={styles.trashGroove} />
+        <View style={styles.trashGroove} />
+        <View style={styles.trashGroove} />
+      </View>
+    </View>
+  );
+}
+
+export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted }) {
   const insets = useSafeAreaInsets();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -30,6 +55,7 @@ export default function ProfileScreen({ userId, getToken, onBack }) {
   const [isSaving, setIsSaving] = useState(false);
   const [formCar, setFormCar] = useState(null);
   const [editingCarId, setEditingCarId] = useState(null);
+  const [pendingDeleteCarId, setPendingDeleteCarId] = useState(null);
   const [photo, setPhoto] = useState(null);
   const [imageToken, setImageToken] = useState(null);
   const getTokenRef = useRef(getToken);
@@ -176,6 +202,38 @@ export default function ProfileScreen({ userId, getToken, onBack }) {
     }
   };
 
+  const removeCar = async car => {
+    if (isSaving) {
+      return;
+    }
+
+    setIsSaving(true);
+    setActionError(null);
+    try {
+      await deleteCarRequest(getToken, car.id);
+      setParkingState(previous => {
+        const remainingCars = previous.cars.filter(existing => existing.id !== car.id);
+        const remainingParkedCars = remainingCars.filter(existing => existing.parking);
+        return {
+          ...previous,
+          cars: remainingCars,
+          selectedCarId: previous.selectedCarId === car.id ? null : previous.selectedCarId,
+          activeParking: previous.activeParking?.carId === car.id
+            ? remainingParkedCars[0]?.parking
+              ? { carId: remainingParkedCars[0].id, ...remainingParkedCars[0].parking }
+              : null
+            : previous.activeParking,
+        };
+      });
+      setPendingDeleteCarId(null);
+      onCarDeleted?.(car.id);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Car could not be deleted.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (!parkingState && !loadError) {
     return (
       <View style={[styles.screen, styles.centered]}>
@@ -235,14 +293,29 @@ export default function ProfileScreen({ userId, getToken, onBack }) {
                         {[car.color, car.make, car.model].filter(Boolean).join(' · ')}
                       </Text>
                     </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={isSaving}
-                      onPress={() => beginEdit(car)}
-                      style={styles.editButton}
-                    >
-                      <Text style={styles.editText}>Edit</Text>
-                    </Pressable>
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        accessibilityLabel={`Edit ${car.name || `${car.make} ${car.model}`}`}
+                        accessibilityRole="button"
+                        disabled={isSaving}
+                        onPress={() => beginEdit(car)}
+                        style={styles.iconButton}
+                      >
+                        <PencilIcon />
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel={`Delete ${car.name || `${car.make} ${car.model}`}`}
+                        accessibilityRole="button"
+                        disabled={isSaving}
+                        onPress={() => {
+                          setPendingDeleteCarId(current => current === car.id ? null : car.id);
+                          setActionError(null);
+                        }}
+                        style={styles.iconButton}
+                      >
+                        <TrashIcon />
+                      </Pressable>
+                    </View>
                   </View>
                 );
               })}
@@ -309,6 +382,63 @@ export default function ProfileScreen({ userId, getToken, onBack }) {
             </>
           ) : null}
       </ScrollView>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isSaving) {
+            setPendingDeleteCarId(null);
+          }
+        }}
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        transparent
+        visible={Boolean(pendingDeleteCarId)}
+      >
+        <View accessibilityViewIsModal style={styles.deleteOverlay}>
+          <Pressable
+            accessibilityLabel="Dismiss delete confirmation"
+            accessibilityRole="button"
+            disabled={isSaving}
+            onPress={() => setPendingDeleteCarId(null)}
+            style={styles.deleteBackdrop}
+          />
+          <View
+            accessibilityRole="alert"
+            style={styles.deleteConfirmation}
+          >
+            <View style={styles.deleteIconCircle}>
+              <TrashIcon />
+            </View>
+            <Text style={styles.deleteConfirmationTitle}>Delete this car?</Text>
+            <Text style={styles.deleteConfirmationText}>
+              Its saved parking location will also be deleted. This can’t be undone.
+            </Text>
+            <View style={styles.deleteConfirmationActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSaving}
+                onPress={() => setPendingDeleteCarId(null)}
+                style={styles.cancelDeleteButton}
+              >
+                <Text style={styles.cancelDeleteText}>Keep car</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSaving}
+                onPress={() => {
+                  const car = parkingState.cars.find(candidate => candidate.id === pendingDeleteCarId);
+                  if (car) {
+                    void removeCar(car);
+                  }
+                }}
+                style={[styles.confirmDeleteButton, isSaving && styles.disabled]}
+              >
+                <Text style={styles.confirmDeleteText}>{isSaving ? 'Deleting…' : 'Delete car'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -393,13 +523,167 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     fontSize: 12,
   },
-  editButton: {
-    padding: 10,
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  iconButton: {
+    width: 38,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
   },
   editText: {
     color: '#2563eb',
     fontSize: 14,
     fontWeight: '600',
+  },
+  pencilIcon: {
+    width: 21,
+    height: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-45deg' }],
+  },
+  pencilShaft: {
+    width: 6,
+    height: 16,
+    borderRadius: 2,
+    backgroundColor: '#2563eb',
+  },
+  pencilTip: {
+    position: 'absolute',
+    bottom: 0,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 3,
+    borderRightWidth: 3,
+    borderBottomWidth: 5,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderBottomColor: '#2563eb',
+  },
+  trashIcon: {
+    width: 20,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  trashHandle: {
+    position: 'absolute',
+    top: 0,
+    width: 8,
+    height: 3,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: '#b91c1c',
+  },
+  trashLid: {
+    position: 'absolute',
+    top: 4,
+    width: 20,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#b91c1c',
+  },
+  trashBody: {
+    width: 15,
+    height: 15,
+    flexDirection: 'row',
+    justifyContent: 'space-evenly',
+    paddingTop: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: '#b91c1c',
+  },
+  trashGroove: {
+    width: 1.5,
+    height: 8,
+    borderRadius: 1,
+    backgroundColor: '#ffffff',
+  },
+  deleteOverlay: {
+    flex: 1,
+    width: '100%',
+    zIndex: 20,
+    elevation: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  deleteBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+  },
+  deleteConfirmation: {
+    width: '100%',
+    maxWidth: 360,
+    alignItems: 'center',
+    gap: 12,
+    padding: 22,
+    borderRadius: 20,
+    backgroundColor: '#ffffff',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+  },
+  deleteIconCircle: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 26,
+    backgroundColor: '#fee2e2',
+  },
+  deleteConfirmationTitle: {
+    color: '#111827',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  deleteConfirmationText: {
+    color: '#4b5563',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  deleteConfirmationActions: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  cancelDeleteButton: {
+    flex: 1,
+    minHeight: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#f3f4f6',
+  },
+  cancelDeleteText: {
+    color: '#374151',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  confirmDeleteButton: {
+    flex: 1,
+    minHeight: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#b91c1c',
+  },
+  confirmDeleteText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
   },
   addButton: {
     minHeight: 54,

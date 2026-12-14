@@ -78,6 +78,10 @@ export async function updateCar(getToken, carId, car, imageAsset) {
   return payload.car;
 }
 
+export function deleteCar(getToken, carId) {
+  return request(getToken, `/api/cars/${carId}`, { method: "DELETE" });
+}
+
 function createCarFormData(car, imageAsset) {
   const body = new FormData();
   for (const [key, value] of Object.entries(car)) {

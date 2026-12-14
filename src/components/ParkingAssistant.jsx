@@ -46,6 +46,7 @@ export default function ParkingAssistant({
   parkingOrigin,
   onParkingOriginChange,
   onParkingPanelHeightChange,
+  parkingStateVersion,
   parkingSearchCenter,
   onParkingSearchCenterChange,
   isPickingParkingLocation,
@@ -104,7 +105,7 @@ export default function ParkingAssistant({
     return () => {
       isMounted = false;
     };
-  }, [onParkedCarsChange, userId]);
+  }, [onParkedCarsChange, parkingStateVersion, userId]);
 
   useEffect(() => {
     if (!cars.some(car => car.imagePath)) {
