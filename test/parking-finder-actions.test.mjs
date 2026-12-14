@@ -4,18 +4,18 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const { transformFileSync } = require('@babel/core');
-const { createElement } = require('react');
-const native = Object.fromEntries(['Pressable', 'ScrollView', 'Switch', 'Text', 'TextInput', 'View'].map(name => [name, name]));
+const { createElement, Fragment } = require('react');
+const native = Object.fromEntries(['FlatList', 'Pressable', 'ScrollView', 'Switch', 'Text', 'TextInput', 'View'].map(name => [name, name]));
 native.StyleSheet = { create: styles => styles };
 
-function component(name, imports) {
-  const { code } = transformFileSync(new URL(`../src/components/${name}.jsx`, import.meta.url).pathname, {
+function component(name, imports, directory = 'components') {
+  const { code } = transformFileSync(new URL(`../src/${directory}/${name}.jsx`, import.meta.url).pathname, {
     configFile: false,
     babelrc: false,
-    plugins: [['@babel/plugin-transform-react-jsx', { pragma: 'createElement' }], '@babel/plugin-transform-modules-commonjs'],
+    plugins: [['@babel/plugin-transform-react-jsx', { pragma: 'createElement', pragmaFrag: 'Fragment' }], '@babel/plugin-transform-modules-commonjs'],
   });
   const exports = {};
-  new Function('exports', 'require', 'createElement', code)(exports, key => imports[key], createElement);
+  new Function('exports', 'require', 'createElement', 'Fragment', code)(exports, key => imports[key], createElement, Fragment);
   return exports.default;
 }
 
@@ -45,6 +45,7 @@ test('confirms movement per car and edits the selected spot note', async () => {
     'react-native': native,
     'expo-linking': { openURL: async () => {} },
     '../lib/parkingApi': { parkingNoteLimit: 240 },
+    './CarIcon': () => null,
     './ParkingReminderOptions': () => null,
   });
   const car = {
@@ -59,6 +60,22 @@ test('confirms movement per car and edits the selected spot note', async () => {
       onCarMoved: async selected => { actions.push([selected.id, selected.parking.id]); },
     });
   };
+  assert.ok(!flatten(render()).some(node => node.props.children === 'I moved my car'));
+  const fleet = Array.from({ length: 100 }, (_, index) => ({
+    ...car, id: String(index), name: `Vehicle ${index}`,
+  }));
+  let selectedId;
+  const picker = () => {
+    cursor = 0;
+    return flatten(Finder({ cars: fleet, onCarSelect: id => { selectedId = id; } }));
+  };
+  assert.equal(picker().find(node => node.type === 'FlatList').props.data.length, 100);
+  picker().find(node => node.type === 'TextInput').props.onChangeText('vehicle 97');
+  const list = picker().find(node => node.type === 'FlatList').props;
+  assert.deepEqual(list.data, [fleet[97]]);
+  list.renderItem({ item: list.data[0] }).props.onPress();
+  assert.equal(selectedId, '97');
+  flatten(render()).find(node => node.props.accessibilityState?.expanded === false).props.onPress();
   press(render(), 'I moved my car');
   assert.deepEqual(actions, []);
   press(render(), 'Cancel');
@@ -88,4 +105,212 @@ test('shows the exact New York deadline and offers email only for supported sign
   assert.equal(upcoming.find(node => node.type === 'Switch').props.value, false);
   assert.ok(upcoming.some(node => Array.isArray(node.props.children)
     && node.props.children.join('').includes('Monday, Dec 14 at 8:30 AM New York time')));
+});
+
+test('notifies the parking picker only after a new car is saved', async () => {
+  let cursor = 0;
+  const state = [{ cars: [{ id: 'other', name: 'My Honda', make: 'Honda', model: 'Civic' }] }];
+  const newCar = { id: 'scarlett', name: 'Scarlett', make: 'Honda', model: 'Civic', color: 'Red' };
+  let finishSaving;
+  let saveNotifications = 0;
+  const Profile = component('ProfileScreen', {
+    '../components/CarIcon': { __esModule: true, default: () => null, CarColorPicker: 'CarColorPicker' },
+    react: {
+      useEffect() {},
+      useRef: current => ({ current }),
+      useState(initial) {
+        const index = cursor++;
+        if (!(index in state)) state[index] = initial;
+        return [state[index], value => {
+          state[index] = typeof value === 'function' ? value(state[index]) : value;
+        }];
+      },
+    },
+    'react-native': {
+      ...native,
+      KeyboardAvoidingView: 'KeyboardAvoidingView',
+      Modal: 'Modal',
+      Platform: { OS: 'ios' },
+    },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+    '../lib/parkingApi': {
+      createCar: (_getToken, fields) => {
+        assert.equal(fields.name, newCar.name);
+        assert.equal(fields.make, newCar.make);
+        assert.equal(fields.model, newCar.model);
+        assert.equal(fields.color, 'Red');
+        return new Promise(resolve => { finishSaving = resolve; });
+      },
+    },
+  }, 'screens');
+  const render = () => {
+    cursor = 0;
+    return Profile({ onCarSaved: () => { saveNotifications += 1; } });
+  };
+
+  press(render(), '＋ Add car');
+  const emptyForm = flatten(render());
+  assert.deepEqual(emptyForm.filter(node => node.type === 'TextInput').map(node => node.props.accessibilityLabel), [
+    'Car nickname, required', 'Car make', 'Car model',
+  ]);
+  const addButton = emptyForm.find(node => node.type === 'Pressable' && node.props.children?.props?.children === 'Add car');
+  assert.equal(addButton.props.disabled, true);
+  for (const field of ['make', 'model']) {
+    const input = flatten(render()).find(node => node.props.accessibilityLabel === `Car ${field}`);
+    input.props.onChangeText(newCar[field]);
+  }
+  const nickname = emptyForm.find(node => node.props.accessibilityLabel === 'Car nickname, required');
+  for (const invalid of ['   ', ' my   HONDA ']) {
+    nickname.props.onChangeText(invalid);
+    assert.equal(flatten(render()).find(node => node.props.children?.props?.children === 'Add car').props.disabled, true);
+  }
+  nickname.props.onChangeText(newCar.name);
+  emptyForm.find(node => node.type === 'CarColorPicker').props.onChange('Red');
+  press(render(), 'Add car');
+  assert.equal(saveNotifications, 0);
+
+  finishSaving(newCar);
+  await Promise.resolve();
+  assert.equal(saveNotifications, 1);
+  assert.ok(flatten(render()).some(node => node.props.children === newCar.name));
+});
+
+test('ParkD account displays Clerk data and opens its own name editor', async () => {
+  const updates = [];
+  const user = {
+    fullName: 'Alex Park', firstName: 'Alex', lastName: 'Park',
+    primaryEmailAddress: { emailAddress: 'alex@example.com' },
+    update: async data => updates.push(data),
+  };
+  let page = 'profile';
+  let cursor = 0;
+  const state = [];
+  const Account = component('AccountScreen', {
+    react: { useState(initial) {
+      const i = cursor++;
+      if (!(i in state)) state[i] = initial;
+      return [state[i], value => { state[i] = value; }];
+    } },
+    'react-native': { ...native, Modal: 'Modal' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+    '../components/ProfilePhoto': () => null,
+    './AccountSettings': () => null,
+  }, 'screens');
+  const render = () => Account({ user, page, setPage: value => { page = value; } });
+  assert.ok(flatten(render()).some(node => node.props.children === 'alex@example.com'));
+  assert.ok(!flatten(render()).some(node => node.props.children === 'My cars'));
+  press(render(), 'Edit name');
+  const editor = flatten(render()).find(node => node.type?.name === 'EditName');
+  const form = () => {
+    cursor = 0;
+    return editor.type(editor.props);
+  };
+  flatten(form()).find(node => node.props.accessibilityLabel === 'First name').props.onChangeText(' Sam ');
+  press(form(), 'Save name');
+  await Promise.resolve();
+  assert.deepEqual(updates, [{ firstName: 'Sam', lastName: 'Park' }]);
+  assert.equal(page, 'profile');
+});
+
+test('ParkD settings call Clerk actions and require confirmation for deletion', async () => {
+  const actions = [];
+  const state = [];
+  let cursor = 0;
+  const Settings = component('AccountSettings', {
+    react: { useState(initial) {
+      const index = cursor++;
+      if (!(index in state)) state[index] = initial;
+      return [state[index], value => { state[index] = value; }];
+    } },
+    'react-native': native,
+    'expo-image-picker': { launchImageLibraryAsync: async () => ({ assets: [{ base64: 'abc' }] }) },
+    '@clerk/expo': {
+      useAuth: () => ({ signOut: async () => actions.push('signOut') }),
+      useReverification: action => action,
+    },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+    '../components/ProfilePhoto': () => null,
+  }, 'screens');
+  const user = {
+    hasImage: true, passwordEnabled: true,
+    setProfileImage: async data => actions.push(data),
+    updatePassword: async data => actions.push(data),
+    delete: async () => actions.push('delete'),
+  };
+  function render() {
+    cursor = 0;
+    return flatten(Settings({ user, onClose: () => actions.push('close') }));
+  }
+  async function tap(label) {
+    const action = render().find(node => node.props.label === label);
+    assert.ok(action && !action.props.disabled, label);
+    await action.props.onPress();
+  }
+  await tap('Edit photo');
+  await tap('Change photo');
+  await tap('Edit photo');
+  await tap('Remove photo');
+  assert.deepEqual(actions.splice(0), [{ file: 'data:image/jpeg;base64,abc' }, { file: null }]);
+  const address = {
+    id: 'next', emailAddress: 'next@example.com',
+    prepareVerification: async params => actions.push(params),
+    attemptVerification: async ({ code }) => ({
+      id: 'next', verification: { status: code === '123456' ? 'verified' : 'unverified' },
+    }),
+  };
+  user.primaryEmailAddress = { emailAddress: 'old@example.com' };
+  user.createEmailAddress = async ({ email }) => {
+    assert.equal(email, address.emailAddress);
+    return address;
+  };
+  user.update = async fields => actions.push(fields);
+  const type = (label, value) => render().find(node => node.props.accessibilityLabel === label).props.onChangeText(value);
+  await tap('Change email');
+  type('New email', 'OLD@example.com');
+  await tap('Send code');
+  assert.deepEqual(actions, []);
+  type('New email', address.emailAddress);
+  await tap('Send code');
+  await tap('Resend code');
+  assert.deepEqual(actions.splice(0), [{ strategy: 'email_code' }, { strategy: 'email_code' }]);
+  type('Verification code', '000000');
+  await tap('Verify and make primary');
+  assert.deepEqual(actions, []);
+  type('Verification code', '123456');
+  await tap('Verify and make primary');
+  assert.deepEqual(actions.splice(0), [{ primaryEmailAddressId: 'next' }]);
+  user.primaryPhoneNumber = { phoneNumber: '+12125550111' };
+  user.phoneNumbers = [{ id: 'phone', phoneNumber: '+12125550112', verification: { status: 'verified' } }];
+  await tap('Change phone number');
+  type('New phone number', '+1 212 555 0112');
+  await tap('Send code');
+  await tap('Make primary');
+  assert.deepEqual(actions.splice(0), [{ primaryPhoneNumberId: 'phone' }]);
+  user.username = 'alex';
+  await tap('Change username');
+  type('Username', 'sam');
+  await tap('Save username');
+  assert.deepEqual(actions.splice(0), [{ username: 'sam' }]);
+  await tap('Change password');
+  render().filter(node => node.type === 'TextInput').forEach((node, index) => {
+    assert.ok(node.props.secureTextEntry);
+    node.props.onChangeText(['old', 'new', 'different'][index]);
+  });
+  await tap('Save password');
+  assert.deepEqual(actions, []);
+  render().find(node => node.props.accessibilityLabel === 'Confirm new password').props.onChangeText('new');
+  await tap('Save password');
+  assert.deepEqual(actions.splice(0), [{ currentPassword: 'old', newPassword: 'new' }]);
+  assert.ok(!render().some(node => node.props.label === 'Delete account'));
+  render().find(node => node.props.accessibilityState?.expanded === false).props.onPress();
+  await tap('Delete account');
+  await tap('Cancel');
+  assert.deepEqual(actions, []);
+  assert.ok(!render().some(node => node.props.label === 'Delete account'));
+  render().find(node => node.props.accessibilityState?.expanded === false).props.onPress();
+  await tap('Delete account');
+  await tap('Permanently delete account');
+  assert.deepEqual(actions.splice(0), ['delete', 'close']);
+  await tap('Sign out');
+  assert.deepEqual(actions, ['signOut', 'close']);
 });
