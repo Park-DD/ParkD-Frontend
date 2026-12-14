@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.parkd.management-ui"
     },
     "android": {
-      "package": "com.ParkD.management-ui",
+      "package": "com.parkd.management_ui",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -42,7 +42,7 @@ EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_your_publishable_key
 Enable the Native API in Clerk Dashboard and register these app identifiers under **Native applications**:
 
 - iOS bundle identifier: `com.parkd.management-ui`
-- Android package: `com.ParkD.management-ui`
+- Android package: `com.parkd.management_ui`
 
 The native sign-in/sign-up and profile screens use Clerk's native components. They require a development build and are not available in Expo Go. The web target uses Clerk's web sign-in component.
 
