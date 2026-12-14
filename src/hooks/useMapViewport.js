@@ -5,6 +5,7 @@ export default function useMapViewport() {
   const [viewport, setViewport] = useState(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const saveQueue = useRef(Promise.resolve());
+  const saveFailed = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -14,8 +15,10 @@ export default function useMapViewport() {
           setViewport(savedViewport);
         }
       })
-      .catch(error => {
-        console.error('Could not restore the saved map position:', error);
+      .catch(() => {
+        if (isMounted) {
+          console.warn('[ParkD map] Could not restore the saved map position.');
+        }
       })
       .finally(() => {
         if (isMounted) {
@@ -33,8 +36,14 @@ export default function useMapViewport() {
     // Keep writes ordered so a slower earlier save cannot overwrite a newer map position.
     saveQueue.current = saveQueue.current
       .then(() => saveMapViewport(nextViewport))
-      .catch(error => {
-        console.error('Could not save the map position:', error);
+      .then(() => {
+        saveFailed.current = false;
+      })
+      .catch(() => {
+        if (!saveFailed.current) {
+          console.warn('[ParkD map] Could not save the map position.');
+          saveFailed.current = true;
+        }
       });
   }, []);
 

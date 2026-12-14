@@ -331,9 +331,9 @@ export default function LocationMap({
         });
         setIsMapLoaded(true);
       });
-    } catch (initializationError) {
-      console.error('Mapbox initialization failed:', initializationError);
+    } catch {
       errorFrame = requestAnimationFrame(() => {
+        console.error('[ParkD map] Web Mapbox initialization failed. Check the public token and WebGL support.');
         setError('Mapbox could not initialize. Check the public access token and browser WebGL support.');
       });
     }

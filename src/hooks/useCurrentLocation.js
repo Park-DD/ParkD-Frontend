@@ -57,15 +57,14 @@ export default function useCurrentLocation() {
             setLocation(currentPosition.coords);
             setError(null);
           }
-        } catch (locationError) {
-          console.warn('Initial location unavailable; waiting for a location update:', locationError);
+        } catch {
           if (isMounted && !hasLocation) {
             setError('Waiting for a location fix. On Simulator, choose Features > Location and select a location.');
           }
         }
-      } catch (locationError) {
-        console.error('Location tracking failed:', locationError);
+      } catch {
         if (isMounted) {
+          console.error('[ParkD location] Could not start location tracking. Check device location settings.');
           setError('Could not start location tracking. Check your device location settings.');
           setIsLoading(false);
         }

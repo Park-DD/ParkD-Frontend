@@ -83,3 +83,23 @@ npm run web
 ```
 
 After signing in, the app opens the full-screen map. Native builds require the normal iOS or Android development toolchain.
+
+## Reading the frontend logs
+
+Run Expo and the API in separate terminals. Expo can show its own build output and JavaScript logs from a connected development build in the same terminal.
+
+| Output | Where it comes from and what to check |
+| --- | --- |
+| `[ParkD map]` or `[ParkD location]` | App-owned messages for a map setup, storage, or location-tracking failure. A missing first GPS fix is routine while the location watcher waits for an update. |
+| `env: load`, `env: export`, or Metro bundling progress | Expo startup or bundling. The environment notices list filenames and setting names. |
+| `Mapbox [warning]` or `Mapbox [error]` | The native Mapbox bridge. For map load failures, check the public token and network. For missing sign pins, check the API base URL and tile requests at zoom 16–20. |
+| Clerk development-key warning | Expected when using Clerk test keys locally. Check the Clerk environment if you see this in a deployment. |
+| Xcode, CocoaPods, Gradle, or device logs | Build or native runtime output. Inspect it in Xcode or Console on iOS, or Android Studio Logcat on Android. |
+
+Native Mapbox forwards warnings and errors to JavaScript by default. The bridge skips the known `Mbgl-HttpRequest` tile-cancellation warning emitted when a request is no longer needed. For a native map investigation, start Expo with `EXPO_PUBLIC_MAPBOX_DEBUG=1 npm start`. This restores verbose bridge output in development builds. Direct native and system logs have their own settings.
+
+Clerk's native config plugin prints two routine “plugin loaded” messages each time Expo evaluates its config. The local wrapper skips those exact messages during setup and leaves build warnings and errors visible. Run `EXPO_DEBUG=1 npm start` to show them again and enable Expo CLI diagnostics.
+
+For JavaScript, open React Native DevTools by pressing `j` in the Expo terminal with a development build connected. On web, use the browser Console and Network tabs. For HTTP failures, see “Reading the API logs” in the backend README. When sharing a log excerpt, remove tokens, user data, and coordinates.
+
+See Expo's [log locations and commands](https://docs.expo.dev/workflow/logging/) for platform-specific details.

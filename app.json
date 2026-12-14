@@ -45,6 +45,7 @@
           "imageWidth": 76
         }
       ],
+      "./plugins/withQuietClerkNativeComponents",
       [
         "@clerk/expo",
         {
@@ -57,7 +58,6 @@
           "photosPermission": "Allow FrontendNative to select a photo for your car."
         }
       ],
-      "@clerk/expo-native-components",
       "expo-secure-store",
       "./plugins/withXcodeScriptSandboxing"
     ],

@@ -1,10 +1,11 @@
-import Mapbox, { Camera, CircleLayer, MapView, ShapeSource, SymbolLayer, VectorSource } from '@rnmapbox/maps';
+import Mapbox, { Camera, CircleLayer, Logger, MapView, ShapeSource, SymbolLayer, VectorSource } from '@rnmapbox/maps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useCurrentLocation from '../hooks/useCurrentLocation';
 
 const accessToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
+const debugMapbox = __DEV__ && process.env.EXPO_PUBLIC_MAPBOX_DEBUG === '1';
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
 const parkingSignTileUrl = apiBaseUrl ? `${apiBaseUrl}/api/parking-signs/tiles/{z}/{x}/{y}.pbf` : null;
 const initialCenter = [-73.9855, 40.758];
@@ -167,13 +168,19 @@ export default function LocationMap({
 
     const initializeMapbox = async () => {
       try {
+        Logger.setLogLevel(debugMapbox ? 'verbose' : 'warning');
+        // The native bridge forwards this expected cancellation when a tile is no longer needed.
+        Logger.setLogCallback(({ level, tag, message }) => !debugMapbox
+          && level === 'warning'
+          && tag === 'Mbgl-HttpRequest'
+          && message.startsWith('Request failed due to a permanent error: Canceled'));
         await Mapbox.setAccessToken(accessToken);
         if (isMounted) {
           setIsMapboxReady(true);
         }
-      } catch (error) {
-        console.error('Mapbox initialization failed:', error);
+      } catch {
         if (isMounted) {
+          console.error('[ParkD map] Native Mapbox initialization failed.');
           setInitializationFailed(true);
         }
       }
