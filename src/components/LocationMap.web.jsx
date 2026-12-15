@@ -536,11 +536,11 @@ export default function LocationMap({
           bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset})`,
         }}
       >
-        <span aria-hidden="true" style={styles.targetOuter}>
-          <span style={styles.targetInner}>
-            <span style={styles.targetCenter} />
-          </span>
-        </span>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 1v3m0 16v3M1 12h3m16 0h3" strokeLinecap="round" />
+          <circle cx="12" cy="12" r="3" fill="#2563eb" stroke="none" />
+        </svg>
       </button>
     </>
   );
@@ -608,31 +608,5 @@ const styles = {
     lineHeight: '32px',
     padding: 0,
     width: 44,
-  },
-  targetOuter: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#2563eb',
-    borderRadius: 11,
-    display: 'flex',
-  },
-  targetInner: {
-    width: 12,
-    height: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#2563eb',
-    borderRadius: 6,
-    display: 'flex',
-  },
-  targetCenter: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#2563eb',
   },
 };

@@ -67,7 +67,7 @@ function TrashIcon() {
   );
 }
 
-export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted, onCarSaved }) {
+export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, onCarDeleted, onCarSaved }) {
   const insets = useSafeAreaInsets();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -88,6 +88,7 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted, 
     loadParkingState(() => getTokenRef.current()).then(state => {
       if (isMounted) {
         setParkingState(state);
+        if (addWhenEmpty && !state.cars.length) setFormCar(emptyCar);
       }
     }).catch(error => {
       if (isMounted) {
@@ -97,7 +98,7 @@ export default function ProfileScreen({ userId, getToken, onBack, onCarDeleted, 
     return () => {
       isMounted = false;
     };
-  }, [userId]);
+  }, [addWhenEmpty, userId]);
 
   const updateForm = (key, value) => {
     setActionError(null);

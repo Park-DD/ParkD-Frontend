@@ -1,6 +1,6 @@
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useCallback, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
@@ -10,7 +10,7 @@ import AccountScreen from './AccountScreen';
 import ProfilePhoto from '../components/ProfilePhoto';
 import ProfileScreen from './ProfileScreen';
 
-import CarIcon from '../components/CarIcon';
+const carIcon = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
 
 export default function HomeScreen() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
@@ -151,7 +151,7 @@ export default function HomeScreen() {
         }}
         style={styles.carsButton}
       >
-        <CarIcon color="Black" size={32} />
+        <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
       </Pressable>
       <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
       <Modal
@@ -160,6 +160,7 @@ export default function HomeScreen() {
         visible={isCarsOpen}
       >
         <ProfileScreen
+          addWhenEmpty
           userId={userId}
           getToken={getToken}
           onBack={() => setIsCarsOpen(false)}

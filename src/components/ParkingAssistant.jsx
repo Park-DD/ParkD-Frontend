@@ -104,6 +104,7 @@ export default function ParkingAssistant({
   const [pickerHeight] = useState(() => new Animated.Value(0));
   const getTokenRef = useRef(getToken);
   const cars = useMemo(() => parkingState?.cars ?? [], [parkingState?.cars]);
+  const needsCar = Boolean(parkingState && !cars.length);
   const maxPickerHeight = Math.min(240, height * 0.36);
   const carListHeight = Math.max(1, cars.length) * carOptionHeight
     + Math.max(0, cars.length - 1) * carOptionGap
@@ -709,7 +710,7 @@ export default function ParkingAssistant({
                 style={styles.carListScroll}
                 contentContainerStyle={styles.carPickerContent}
               >
-                {cars.length ? cars.map(car => (
+                {cars.map(car => (
                   <Pressable
                     accessibilityRole="button"
                     disabled={isSaving}
@@ -723,24 +724,18 @@ export default function ParkingAssistant({
                       <Text style={styles.selectedCheck}>✓</Text>
                     ) : null}
                   </Pressable>
-                )) : (
-                  <View style={styles.emptyCars}>
-                    <Text style={styles.mutedText}>No cars yet</Text>
-                    <Pressable accessibilityRole="button" onPress={onOpenProfile}>
-                      <Text style={styles.addCarText}>＋ Add car</Text>
-                    </Pressable>
-                  </View>
-                )}
+                ))}
               </ScrollView>
             </Animated.View>
             <Pressable
               onLayout={measureParkingPanel}
               accessibilityRole="button"
-              accessibilityLabel={hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
+              accessibilityLabel={needsCar ? 'Add car' : hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
               accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving || isCachedParking }}
               disabled={isSaving || isCachedParking}
               onPress={() => {
                 setActionError(null);
+                if (needsCar) return onOpenProfile();
                 setIsCarPickerOpen(open => !open);
               }}
               style={({ pressed }) => [
@@ -750,7 +745,7 @@ export default function ParkingAssistant({
               ]}
             >
               <Text numberOfLines={1} style={styles.primaryButtonText}>
-                {hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
+                {needsCar ? '\uFF0B Add car' : hasChosenCar && displayCar ? getCarName(displayCar) : 'Park'}
               </Text>
             </Pressable>
           </View>
@@ -964,17 +959,6 @@ const styles = StyleSheet.create({
   selectedCheck: {
     color: '#2563eb',
     fontSize: 18,
-    fontWeight: '700',
-  },
-  emptyCars: {
-    minHeight: carOptionHeight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  addCarText: {
-    color: '#2563eb',
-    fontSize: 14,
     fontWeight: '700',
   },
   parkButton: {
