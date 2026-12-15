@@ -9,7 +9,7 @@ import useParkedCars from '../hooks/useParkedCars';
 import AccountScreen from './AccountScreen';
 import ProfilePhoto from '../components/ProfilePhoto';
 import ProfileScreen from './ProfileScreen';
-import './CarsPanel.web.css';
+import './MapPanel.web.css';
 
 const carIcon = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
 
@@ -28,8 +28,8 @@ export default function HomeScreen() {
   const [parkingStateVersion, setParkingStateVersion] = useState(0);
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
-  const [isCarsOpen, setIsCarsOpen] = useState(false);
-  const [accountPage, setAccountPage] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const isCarsOpen = panel === 'cars';
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -126,17 +126,18 @@ export default function HomeScreen() {
         onOpenProfile={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setIsCarsOpen(true);
+          setPanel('cars');
         }}
         selectedParkingSign={selectedParkingSign}
       />
       <Pressable
-        accessibilityLabel="Open account profile"
+        accessibilityLabel={panel && !isCarsOpen ? 'Close account profile' : 'Open account profile'}
+        accessibilityState={{ expanded: Boolean(panel && !isCarsOpen) }}
         accessibilityRole="button"
         onPress={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setAccountPage('profile');
+          setPanel(panel && !isCarsOpen ? null : 'profile');
         }}
         style={styles.profileButton}
       >
@@ -149,24 +150,27 @@ export default function HomeScreen() {
         onPress={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setIsCarsOpen(open => !open);
+          setPanel(isCarsOpen ? null : 'cars');
         }}
         style={styles.carsButton}
       >
         <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
       </Pressable>
-      <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
-      {isCarsOpen && (
-        <aside className="cars-panel" aria-label="Cars">
-          <div className="cars-panel-content">
-            <ProfileScreen
-              addWhenEmpty
-              userId={userId}
-              getToken={getToken}
-              onBack={() => setIsCarsOpen(false)}
-              onCarDeleted={handleCarDeleted}
-              onCarSaved={handleCarSaved}
-            />
+      {panel && (
+        <aside className="map-panel" aria-label={isCarsOpen ? 'Cars' : 'Account'}>
+          <div key={panel} className="map-panel-content">
+            {isCarsOpen ? (
+              <ProfileScreen
+                addWhenEmpty
+                userId={userId}
+                getToken={getToken}
+                onBack={() => setPanel(null)}
+                onCarDeleted={handleCarDeleted}
+                onCarSaved={handleCarSaved}
+              />
+            ) : (
+              <AccountScreen inline page={panel} setPage={setPanel} user={user} />
+            )}
           </div>
         </aside>
       )}

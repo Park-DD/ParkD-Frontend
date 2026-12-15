@@ -220,6 +220,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
   if (formCar) {
     return (
       <KeyboardAvoidingView
+        key="car-form"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}
       >
@@ -293,7 +294,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}>
+    <View key="car-list" style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close cars" onPress={onBack} hitSlop={10}>
           <Text style={styles.back}>‹</Text>
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   addButton: {
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
     paddingHorizontal: 14,
     minHeight: Platform.OS === 'web' ? 36 : 44,
     alignItems: 'center',

@@ -44,7 +44,7 @@ function EditName({ user, onDone }) {
   );
 }
 
-export default function AccountScreen({ page, setPage, user }) {
+export default function AccountScreen({ inline = false, page, setPage, user }) {
   const insets = useSafeAreaInsets();
   const close = () => setPage(null);
   const back = () => setPage('profile');
@@ -57,9 +57,8 @@ export default function AccountScreen({ page, setPage, user }) {
     ['Member since', user?.createdAt?.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })],
   ].filter(([, value]) => value);
 
-  return (
-    <Modal animationType="slide" presentationStyle="fullScreen" visible={Boolean(page)}
-      onRequestClose={page === 'profile' ? close : back}>
+  const content = (
+    <>
       {admin && page === 'admin' ? (
         <AdminImports key={user.id} onBack={back} />
       ) : page === 'settings' ? (
@@ -119,6 +118,14 @@ export default function AccountScreen({ page, setPage, user }) {
           </ScrollView>
         </View>
       )}
+    </>
+  );
+
+  if (inline) return content;
+  return (
+    <Modal animationType="slide" presentationStyle="fullScreen" visible={Boolean(page)}
+      onRequestClose={page === 'profile' ? close : back}>
+      {content}
     </Modal>
   );
 }
