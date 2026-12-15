@@ -317,3 +317,65 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
   await tap('Sign out');
   assert.deepEqual(actions, ['signOut', 'close']);
 });
+
+test('web profile and Add car reverse a pending dismissal on another tap', t => {
+  let cursor = 0;
+  const state = [];
+  let dismiss;
+  let cleanup;
+  const original = globalThis.window;
+  t.after(() => {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  });
+  globalThis.window = {
+    matchMedia: () => ({ matches: true }),
+    setTimeout(callback) { dismiss = callback; return 1; },
+    clearTimeout() { dismiss = undefined; },
+  };
+  const Home = component('HomeScreen.web', {
+    '@clerk/expo': {
+      useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'me' }),
+      useUser: () => ({}),
+    },
+    'react-native': { ...native, Image: 'Image' },
+    react: {
+      useCallback: callback => callback,
+      useState(initial) {
+        const index = cursor++;
+        if (!(index in state)) state[index] = initial;
+        return [state[index], value => { state[index] = value; }];
+      },
+      useEffect(effect) { cleanup?.(); cleanup = effect(); },
+    },
+    '../hooks/useMapViewport': () => ({ isLoaded: true }),
+    '../hooks/useParkedCars': () => ({}),
+    '../components/ParkingAssistant': 'ParkingAssistant',
+    '../components/LocationMap': 'LocationMap',
+    '../components/ProfilePhoto': 'ProfilePhoto',
+    './AccountScreen': 'AccountScreen',
+    './ProfileScreen': 'ProfileScreen',
+  }, 'screens');
+  const render = () => {
+    cursor = 0;
+    return flatten(Home());
+  };
+  const panel = () => render().find(node => node.type === 'aside');
+  for (const toggle of [
+    () => render().find(node => node.props.accessibilityLabel?.endsWith('account profile')).props.onPress(),
+    () => render().find(node => node.type === 'ParkingAssistant').props.onOpenProfile(),
+  ]) {
+    toggle();
+    assert.equal(panel().props['data-closing'], false);
+    toggle();
+    assert.equal(panel().props['data-closing'], true);
+    assert.equal(typeof dismiss, 'function');
+    toggle();
+    assert.equal(panel().props['data-closing'], false);
+    assert.equal(dismiss, undefined);
+    toggle();
+    render();
+    dismiss();
+    assert.equal(panel(), undefined);
+  }
+});
