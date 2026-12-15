@@ -31,7 +31,7 @@
     width: 100% !important;
     min-width: 0;
     max-width: none;
-    height: clamp(40dvh, calc(100dvh - 200px - env(safe-area-inset-bottom, 0px)), 76dvh);
+    height: clamp(40dvh, calc(100dvh - 222px - env(safe-area-inset-bottom, 0px)), 76dvh);
     resize: none;
     border-radius: 20px;
   }

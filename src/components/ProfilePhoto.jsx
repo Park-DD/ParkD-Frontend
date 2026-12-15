@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, PixelRatio } from 'react-native';
+import { Image, PixelRatio, Platform } from 'react-native';
 import Initials from './Initials';
 
 function sizedPhoto(source, size) {
@@ -20,10 +20,11 @@ export default function ProfilePhoto({ user, size }) {
   const [failed, setFailed] = useState(null);
   const source = user?.hasImage && user.imageUrl;
   if (!source || failed === source) return <Initials user={user} size={size} />;
-  const optimized = sizedPhoto(source, size);
+  const web = Platform.OS === 'web';
+  const optimized = web ? source : sizedPhoto(source, size);
   const uri = failed === optimized ? source : optimized;
   return (
-    <Image accessibilityLabel="Your profile photo" source={{ uri }} resizeMode="cover"
+    <Image accessibilityLabel="Your profile photo" source={{ uri }} resizeMode={web ? 'contain' : 'cover'}
       style={{ width: size, height: size, borderRadius: size / 2, flexShrink: 0 }}
       onError={() => setFailed(uri)} />
   );

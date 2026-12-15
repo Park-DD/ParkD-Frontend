@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as mapControls from '../src/lib/mapControls.web.js';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -348,6 +349,7 @@ test('web profile and Add car reverse a pending dismissal on another tap', t => 
       },
       useEffect(effect) { cleanup?.(); cleanup = effect(); },
     },
+    '../lib/mapControls.web': mapControls,
     '../hooks/useMapViewport': () => ({ isLoaded: true }),
     '../hooks/useParkedCars': () => ({}),
     '../components/ParkingAssistant': 'ParkingAssistant',

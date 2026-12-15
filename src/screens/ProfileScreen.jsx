@@ -235,7 +235,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
             }}
             style={styles.formBackButton}
           >
-            <Text style={styles.back}>‹</Text>
+            <View style={styles.back} />
           </Pressable>
           <Text accessibilityRole="header" style={styles.title}>{editingCarId ? 'Edit car' : 'Add car'}</Text>
         </View>
@@ -296,8 +296,8 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
   return (
     <View key="car-list" style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close cars" onPress={onBack} hitSlop={10}>
-          <Text style={styles.back}>‹</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close cars" onPress={onBack} style={styles.formBackButton}>
+          <View style={styles.back} />
         </Pressable>
         <Text style={styles.title}>Cars</Text>
         <View style={styles.headerSpacer} />
@@ -435,9 +435,12 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   back: {
-    color: '#111827',
-    fontSize: 34,
-    lineHeight: 38,
+    width: 12,
+    height: 12,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: '#111827',
+    transform: [{ translateX: 2 }, { rotate: '45deg' }],
   },
   title: {
     flex: 1,

@@ -1,3 +1,4 @@
+import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapControls.web';
 import { carPaint } from '../lib/carColors';
 import mapboxgl from 'mapbox-gl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -503,24 +504,28 @@ export default function LocationMap({
       <div
         style={{
           ...styles.zoomControls,
-          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset} + 52px)`,
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset} + ${controlSize + controlGap}px)`,
         }}
       >
         <button
           type="button"
           aria-label="Zoom in"
           onClick={() => changeZoom(1)}
-          style={styles.zoomButton}
+          style={styles.mapButton}
         >
-          +
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24">
+            <path d="M4 12h16M12 4v16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
         </button>
         <button
           type="button"
           aria-label="Zoom out"
           onClick={() => changeZoom(-1)}
-          style={styles.zoomButton}
+          style={styles.mapButton}
         >
-          −
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24">
+            <path d="M4 12h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
       <button
@@ -531,7 +536,9 @@ export default function LocationMap({
         disabled={!(isParkingMode ? parkingOrigin || location : location)}
         onClick={recenterOnLocation}
         style={{
-          ...styles.recenterButton,
+          ...styles.mapButton,
+          position: 'fixed',
+          right: controlInset,
           opacity: (isParkingMode ? parkingOrigin || location : location) ? 1 : 0.55,
           bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset})`,
         }}
@@ -566,47 +573,19 @@ const styles = {
     padding: 24,
     textAlign: 'center',
   },
-  recenterButton: {
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    border: 0,
-    borderRadius: 22,
-    bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
-    boxShadow: '0 2px 8px #0003',
-    color: '#111827',
-    cursor: 'pointer',
+  mapButton: {
+    ...controlStyle,
+    boxSizing: 'border-box',
     display: 'flex',
-    fontFamily: 'system-ui, sans-serif',
-    height: 44,
-    justifyContent: 'center',
-    position: 'fixed',
-    right: 16,
-    width: 44,
-  },
-  zoomControls: {
-    alignItems: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 8,
-    position: 'fixed',
-    right: 16,
-  },
-  zoomButton: {
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
     border: 0,
-    borderRadius: 22,
-    boxShadow: '0 2px 8px #0003',
     color: '#1f2937',
     cursor: 'pointer',
+  },
+  zoomControls: {
     display: 'flex',
-    fontFamily: 'system-ui, sans-serif',
-    fontSize: 28,
-    fontWeight: 500,
-    height: 44,
-    justifyContent: 'center',
-    lineHeight: '32px',
-    padding: 0,
-    width: 44,
+    flexDirection: 'column',
+    gap: controlGap,
+    position: 'fixed',
+    right: controlInset,
   },
 };

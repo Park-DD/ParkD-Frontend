@@ -73,7 +73,7 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
           </View>
           <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.width, { paddingBottom: insets.bottom + 28 }]}>
             <View style={styles.identity}>
-              <View style={styles.ring}><ProfilePhoto user={user} size={104} /></View>
+              <View style={styles.ring}><ProfilePhoto user={user} size={inline ? 128 : 104} /></View>
               {page === 'name' ? <EditName user={user} onDone={back} /> : (
                 <>
                   <Text style={styles.name}>{user?.fullName || user?.username || email?.emailAddress || 'ParkD member'}</Text>

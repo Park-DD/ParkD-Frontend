@@ -1,3 +1,4 @@
+import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapControls.web';
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
@@ -164,7 +165,7 @@ export default function HomeScreen() {
         }}
         style={styles.profileButton}
       >
-        <ProfilePhoto user={user} size={40} />
+        <ProfilePhoto user={user} size={44} />
       </Pressable>
       <Pressable
         accessibilityLabel={isCarsOpen ? "Close cars" : "Open cars"}
@@ -177,7 +178,7 @@ export default function HomeScreen() {
         }}
         style={styles.carsButton}
       >
-        <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
+        <Image resizeMode="contain" source={carIcon} style={{ width: 44, height: 44 }} />
       </Pressable>
       {panel && (
         <aside
@@ -224,27 +225,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#f3f4f6',
   },
   profileButton: {
+    ...controlStyle,
     position: 'absolute',
-    right: 16,
-    top: 16,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: '#ffffff',
-    boxShadow: '0 2px 6px #0003',
+    right: controlInset,
+    top: controlInset,
   },
   carsButton: {
+    ...controlStyle,
     position: 'absolute',
-    right: 16,
-    top: 68,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: '#ffffff',
-    boxShadow: '0 2px 6px #0003',
+    right: controlInset,
+    top: controlInset + controlSize + controlGap,
   },
 });
