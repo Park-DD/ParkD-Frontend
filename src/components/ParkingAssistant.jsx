@@ -1,3 +1,4 @@
+import ReportSign from './ReportSign';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -517,6 +518,7 @@ export default function ParkingAssistant({
                     ) : null}
                   </View>
                 </View>
+                {selectedParkingSign.id && <ReportSign key={selectedParkingSign.id} sign={selectedParkingSign} getToken={getToken} />}
                 {!isLoadingSign && !selectedParkingSign.detailsError && selectedParkingSign.reminder ? (
                   <ParkingReminderOptions
                     reminder={selectedParkingSign.reminder}

@@ -1,3 +1,5 @@
+import { useAuth } from '@clerk/expo';
+import { operationsRequest } from '../lib/parkingApi';
 import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapControls.web';
 import { carPaint } from '../lib/carColors';
 import mapboxgl from 'mapbox-gl';
@@ -46,6 +48,13 @@ export default function LocationMap({
   const { location } = useCurrentLocation();
   const [error, setError] = useState(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const { getToken } = useAuth();
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!isMapLoaded || counted.current) return;
+    counted.current = true;
+    operationsRequest(getToken, 'map-load', 'POST').catch(() => {});
+  }, [isMapLoaded, getToken]);
   const panelOffset = parkingPanelHeight > 0
     ? `${parkingPanelHeight + 20}px`
     : '12px';

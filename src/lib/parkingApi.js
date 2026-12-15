@@ -151,3 +151,7 @@ export async function uploadSignCsv(getToken, file) {
 export function discardImport(getToken, id) {
   return request(getToken, '/api/admin/imports/' + id, { method: 'DELETE' });
 }
+
+export function operationsRequest(getToken, path, method = 'GET', body) {
+  return request(getToken, '/api/' + path, { method, body, timeout: 30000 });
+}
