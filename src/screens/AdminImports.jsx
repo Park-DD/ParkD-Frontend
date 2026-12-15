@@ -22,7 +22,7 @@ function Button({ title, onPress, subtle, disabled }) {
   );
 }
 
-export default function AdminImports({ onBack }) {
+export default function AdminImports({ onBack, backLabel = 'Profile' }) {
   const { getToken } = useAuth();
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
@@ -121,7 +121,7 @@ export default function AdminImports({ onBack }) {
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
       <View style={[s.width, s.header]}>
-        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10}><Text style={s.link}>‹ Profile</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10}><Text style={s.link}>‹ {backLabel}</Text></Pressable>
         <Text style={s.tag}>PARKD ADMIN</Text>
       </View>
       <ScrollView ref={scroll} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"

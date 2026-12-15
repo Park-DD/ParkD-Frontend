@@ -356,6 +356,7 @@ test('web profile and Add car reverse a pending dismissal on another tap', t => 
     '../components/LocationMap': 'LocationMap',
     '../components/ProfilePhoto': 'ProfilePhoto',
     './AccountScreen': 'AccountScreen',
+    './AdminWorkspace.web': 'AdminWorkspace',
     './ProfileScreen': 'ProfileScreen',
   }, 'screens');
   const render = () => {

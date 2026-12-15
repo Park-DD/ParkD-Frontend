@@ -110,7 +110,7 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
                 style={({ pressed }) => [styles.card, styles.row, { marginTop: 14 }, pressed && styles.pressed]}>
                 <View style={styles.rowBody}>
                   <Text style={styles.value}>Admin dashboard</Text>
-                  <Text style={styles.label}>Import parking signs from a CSV</Text>
+                  <Text style={styles.label}>{inline ? 'Reports, signs, imports and users' : 'Import parking signs from a CSV'}</Text>
                 </View>
                 <Text style={styles.cross}>›</Text>
               </Pressable>

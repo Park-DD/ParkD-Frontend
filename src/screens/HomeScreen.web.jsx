@@ -7,6 +7,7 @@ import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
 import useMapViewport from '../hooks/useMapViewport';
 import useParkedCars from '../hooks/useParkedCars';
+import AdminWorkspace from './AdminWorkspace.web';
 import AccountScreen from './AccountScreen';
 import ProfilePhoto from '../components/ProfilePhoto';
 import ProfileScreen from './ProfileScreen';
@@ -180,7 +181,9 @@ export default function HomeScreen() {
       >
         <Image resizeMode="contain" source={carIcon} style={{ width: 44, height: 44 }} />
       </Pressable>
-      {panel && (
+      {panel === 'admin' && user?.publicMetadata?.role === 'admin' ? (
+        <AdminWorkspace getToken={getToken} onClose={() => setPanelContent(null)} />
+      ) : panel && (
         <aside
           className="map-panel"
           data-closing={closing}
