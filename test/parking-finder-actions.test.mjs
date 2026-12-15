@@ -197,7 +197,10 @@ test('ParkD account displays Clerk data and opens its own name editor', async ()
     './AccountSettings': () => null,
   }, 'screens');
   const render = () => Account({ user, page, setPage: value => { page = value; } });
-  assert.ok(flatten(render()).some(node => node.props.children === 'alex@example.com'));
+  assert.equal(render().type, 'Modal');
+  const sidebar = Account({ user, page, inline: true, setPage: () => {} });
+  assert.ok(!flatten(sidebar).some(node => node.type === 'Modal'));
+  assert.ok(flatten(sidebar).some(node => node.props.children === 'alex@example.com'));
   assert.ok(!flatten(render()).some(node => node.props.children === 'My cars'));
   press(render(), 'Edit name');
   const editor = flatten(render()).find(node => node.type?.name === 'EditName');
