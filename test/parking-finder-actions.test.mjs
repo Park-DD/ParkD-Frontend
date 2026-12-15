@@ -45,7 +45,6 @@ test('confirms movement per car and edits the selected spot note', async () => {
     'react-native': native,
     'expo-linking': { openURL: async () => {} },
     '../lib/parkingApi': { parkingNoteLimit: 240 },
-    './CarIcon': () => null,
     './ParkingReminderOptions': () => null,
   });
   const car = {
@@ -114,7 +113,7 @@ test('notifies the parking picker only after a new car is saved', async () => {
   let finishSaving;
   let saveNotifications = 0;
   const Profile = component('ProfileScreen', {
-    '../components/CarIcon': { __esModule: true, default: () => null, CarColorPicker: 'CarColorPicker' },
+    '../components/CarColorPicker': { __esModule: true, default: () => null, CarColorPicker: 'CarColorPicker' },
     react: {
       useEffect() {},
       useRef: current => ({ current }),

@@ -1,4 +1,4 @@
-import CarIcon, { CarColorPicker } from '../components/CarIcon';
+import { CarColorPicker } from '../components/CarColorPicker';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -310,7 +310,6 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
                 const isSelected = car.id === parkingState.selectedCarId;
                 return (
                   <View key={car.id} style={[styles.carCard, isSelected && styles.carCardSelected]}>
-                    <CarIcon color={car.color} size={52} />
                     <Pressable
                       accessibilityRole="radio"
                       accessibilityState={{ checked: isSelected }}
@@ -448,23 +447,24 @@ const styles = StyleSheet.create({
     width: 30,
   },
   content: {
-    paddingTop: 16,
+    paddingTop: 8,
     paddingBottom: 24,
     gap: 12,
   },
   carCard: {
-    minHeight: 104,
+    minHeight: 66,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 10,
     borderWidth: 1,
     borderColor: '#e5e7eb',
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: '#ffffff',
   },
   carCardSelected: {
     borderColor: '#93c5fd',
+    backgroundColor: '#eff6ff',
   },
   carInfo: {
     flex: 1,
@@ -485,8 +485,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   iconButton: {
-    width: 38,
-    height: 40,
+    width: Platform.OS === 'web' ? 32 : 44,
+    height: Platform.OS === 'web' ? 32 : 44,
+    transform: [{ scale: 0.85 }],
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
@@ -642,13 +643,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   addButton: {
-    minHeight: 54,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    minHeight: Platform.OS === 'web' ? 36 : 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderStyle: 'dashed',
+    borderStyle: 'solid',
     borderColor: '#93c5fd',
-    borderRadius: 16,
+    borderRadius: 12,
     backgroundColor: '#eff6ff',
   },
   addText: {
@@ -714,8 +717,10 @@ const styles = StyleSheet.create({
     borderTopColor: '#e2e8f0',
   },
   saveButton: {
-    minHeight: 52,
-    padding: 12,
+    minHeight: Platform.OS === 'web' ? 38 : 44,
+    alignSelf: 'flex-end',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,

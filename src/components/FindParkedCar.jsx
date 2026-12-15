@@ -1,4 +1,3 @@
-import CarIcon from './CarIcon';
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { openURL } from 'expo-linking';
@@ -62,7 +61,6 @@ export default function FindParkedCar({
               onPress={() => onCarSelect(item.id)}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
-              <CarIcon color={item.color} size={36} />
               <View style={styles.details}>
                 <Text numberOfLines={1} style={styles.carName}>{carName(item)}</Text>
                 <Text numberOfLines={1} style={styles.detail}>
@@ -129,7 +127,6 @@ export default function FindParkedCar({
   return (
     <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <CarIcon color={car.color} size={32} />
         <View style={styles.details}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{carName(car)}</Text>
           {savedTime ? <Text style={styles.detail}>Parked {savedTime}</Text> : null}

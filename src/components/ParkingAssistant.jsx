@@ -1,4 +1,3 @@
-import CarIcon from './CarIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -718,7 +717,6 @@ export default function ParkingAssistant({
                     onPress={() => void chooseCar(car)}
                     style={({ pressed }) => [styles.carOption, pressed && styles.carOptionPressed]}
                   >
-                    <CarIcon color={car.color} />
                     <Text numberOfLines={1} style={styles.carOptionName}>{getCarName(car)}</Text>
                     {car.id === parkingState?.selectedCarId ? (
                       <Text style={styles.selectedCheck}>✓</Text>
