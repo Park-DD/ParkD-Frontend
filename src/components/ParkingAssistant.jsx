@@ -66,6 +66,7 @@ export default function ParkingAssistant({
   onParkingModeChange,
   selectedParkingSign,
   onParkingSignSelect,
+  carsPanelOpen = false,
   onOpenProfile,
   onParkedCarsChange,
   onParkingSpotCleared,
@@ -156,7 +157,7 @@ export default function ParkingAssistant({
     const targetHeight = isCarPickerOpen ? Math.min(maxPickerHeight, carListHeight) : 0;
     const animation = Animated.timing(pickerHeight, {
       toValue: targetHeight,
-      duration: reduceMotion ? 0 : isCarPickerOpen ? 380 : 240,
+      duration: reduceMotion ? 0 : isCarPickerOpen ? 380 : 360,
       useNativeDriver: false,
     });
     animation.start();
@@ -728,8 +729,8 @@ export default function ParkingAssistant({
             <Pressable
               onLayout={measureParkingPanel}
               accessibilityRole="button"
-              accessibilityLabel={needsCar ? 'Add car' : hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
-              accessibilityState={{ expanded: isCarPickerOpen, disabled: isSaving || isCachedParking }}
+              accessibilityLabel={needsCar ? (carsPanelOpen ? 'Close Add car' : 'Add car') : hasChosenCar ? `Park with ${getCarName(displayCar)}` : 'Choose a car to park'}
+              accessibilityState={{ expanded: needsCar ? carsPanelOpen : isCarPickerOpen, disabled: isSaving || isCachedParking }}
               disabled={isSaving || isCachedParking}
               onPress={() => {
                 setActionError(null);

@@ -17,33 +17,47 @@
   height: 100%;
 }
 
+/* Leave the bottom toggle reachable when the panel overlaps the map controls. */
+@media (max-width: 1360px) {
+  .map-panel {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 680px) {
   .map-panel {
-    --panel-offset: 0, 100%;
-    inset: auto 0 0;
+    --panel-offset: 0, calc(100% + 80px + env(safe-area-inset-bottom, 0px));
+    inset: auto 0 calc(80px + env(safe-area-inset-bottom, 0px));
     width: 100% !important;
     min-width: 0;
     max-width: none;
-    height: 76dvh;
+    height: clamp(40dvh, calc(100dvh - 200px - env(safe-area-inset-bottom, 0px)), 76dvh);
     resize: none;
-    border-radius: 20px 20px 0 0;
+    border-radius: 20px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .map-panel {
-    animation: panel-enter 500ms cubic-bezier(.22,.68,.26,1) both;
+    transform: translate(0, 0);
+    transition: transform 500ms cubic-bezier(.22,.68,.26,1);
+  }
+
+  @starting-style {
+    .map-panel {
+      transform: translate(var(--panel-offset, calc(-100% - 12px), 0));
+    }
+  }
+
+  .map-panel[data-closing="true"] {
+    transform: translate(var(--panel-offset, calc(-100% - 12px), 0));
+    transition: transform 400ms cubic-bezier(.42,0,.58,1);
   }
 
   .map-panel-content > *,
   #car-delete-confirmation {
     animation: page-enter 380ms cubic-bezier(.24,.64,.28,1) both;
   }
-}
-
-@keyframes panel-enter {
-  from { transform: translate(var(--panel-offset, calc(-100% - 12px), 0)); }
-  to { opacity: 1; transform: translate(0, 0); }
 }
 
 @keyframes page-enter {

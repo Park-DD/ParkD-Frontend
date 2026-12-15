@@ -1,7 +1,7 @@
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
 import useMapViewport from '../hooks/useMapViewport';
@@ -28,8 +28,30 @@ export default function HomeScreen() {
   const [parkingStateVersion, setParkingStateVersion] = useState(0);
   const [isParkingMode, setIsParkingMode] = useState(false);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
-  const [panel, setPanel] = useState(null);
-  const isCarsOpen = panel === 'cars';
+  const [panel, setPanelContent] = useState(null);
+  const [closing, setClosing] = useState(false);
+  const setPanel = next => {
+    if (!next && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      setClosing(true);
+      return;
+    }
+    setClosing(false);
+    setPanelContent(next);
+  };
+
+  // Keep the outgoing page mounted. Reopening cancels the pending dismissal.
+  useEffect(() => {
+    if (!closing) return;
+    const timeout = window.setTimeout(() => {
+      setPanelContent(null);
+      setClosing(false);
+    }, 420);
+    return () => window.clearTimeout(timeout);
+  }, [closing]);
+
+  const showingCars = panel === 'cars';
+  const isCarsOpen = showingCars && !closing;
+  const isAccountOpen = Boolean(panel && !showingCars && !closing);
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -123,21 +145,22 @@ export default function HomeScreen() {
         parkingSearchCenter={parkingSearchCenter}
         parkedCars={parkedCars}
         focusedParkedCar={focusedParkedCar}
+        carsPanelOpen={isCarsOpen}
         onOpenProfile={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setPanel('cars');
+          setPanel(isCarsOpen ? null : 'cars');
         }}
         selectedParkingSign={selectedParkingSign}
       />
       <Pressable
-        accessibilityLabel={panel && !isCarsOpen ? 'Close account profile' : 'Open account profile'}
-        accessibilityState={{ expanded: Boolean(panel && !isCarsOpen) }}
+        accessibilityLabel={isAccountOpen ? 'Close account profile' : 'Open account profile'}
+        accessibilityState={{ expanded: isAccountOpen }}
         accessibilityRole="button"
         onPress={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setPanel(panel && !isCarsOpen ? null : 'profile');
+          setPanel(isAccountOpen ? null : 'profile');
         }}
         style={styles.profileButton}
       >
@@ -157,9 +180,14 @@ export default function HomeScreen() {
         <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
       </Pressable>
       {panel && (
-        <aside className="map-panel" aria-label={isCarsOpen ? 'Cars' : 'Account'}>
+        <aside
+          className="map-panel"
+          data-closing={closing}
+          inert={closing}
+          aria-label={showingCars ? 'Cars' : 'Account'}
+        >
           <div key={panel} className="map-panel-content">
-            {isCarsOpen ? (
+            {showingCars ? (
               <ProfileScreen
                 addWhenEmpty
                 userId={userId}
