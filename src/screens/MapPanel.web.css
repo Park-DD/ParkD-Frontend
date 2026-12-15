@@ -19,6 +19,7 @@
 
 @media (max-width: 680px) {
   .map-panel {
+    --panel-offset: 0, 100%;
     inset: auto 0 0;
     width: 100% !important;
     min-width: 0;
@@ -31,26 +32,21 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .map-panel {
-    animation: panel-enter 210ms cubic-bezier(.2,.8,.2,1);
+    animation: panel-enter 500ms cubic-bezier(.22,.68,.26,1) both;
   }
 
-  .map-panel-content > * {
-    animation: page-enter 160ms ease-out;
-  }
-}
-
-@media (max-width: 680px) {
-  .map-panel {
-    --panel-offset: 0, 24px;
+  .map-panel-content > *,
+  #car-delete-confirmation {
+    animation: page-enter 380ms cubic-bezier(.24,.64,.28,1) both;
   }
 }
 
 @keyframes panel-enter {
-  from { opacity: 0; transform: translate(var(--panel-offset, -24px, 0)); }
+  from { transform: translate(var(--panel-offset, calc(-100% - 12px), 0)); }
   to { opacity: 1; transform: translate(0, 0); }
 }
 
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
 }

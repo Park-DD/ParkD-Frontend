@@ -378,6 +378,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
           />
           <View
             accessibilityRole="alert"
+            nativeID="car-delete-confirmation"
             style={styles.deleteConfirmation}
           >
             <View style={styles.deleteIconCircle}>

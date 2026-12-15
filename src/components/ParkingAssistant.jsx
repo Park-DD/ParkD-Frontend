@@ -27,8 +27,8 @@ import {
   updateParkingDetails,
 } from '../lib/parkingApi';
 
-const finderEnter = FadeInDown.duration(180).withInitialValues({ transform: [{ translateY: 12 }] });
-const finderExit = FadeOut.duration(110);
+const finderEnter = FadeInDown.duration(420).withInitialValues({ transform: [{ translateY: 24 }] });
+const finderExit = FadeOut.duration(220);
 
 const sideNames = {
   E: 'East side',
@@ -156,12 +156,12 @@ export default function ParkingAssistant({
     const targetHeight = isCarPickerOpen ? Math.min(maxPickerHeight, carListHeight) : 0;
     const animation = Animated.timing(pickerHeight, {
       toValue: targetHeight,
-      duration: 220,
+      duration: reduceMotion ? 0 : isCarPickerOpen ? 380 : 240,
       useNativeDriver: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [carListHeight, isCarPickerOpen, maxPickerHeight, pickerHeight]);
+  }, [carListHeight, isCarPickerOpen, maxPickerHeight, pickerHeight, reduceMotion]);
 
   const closeCarPicker = useCallback(() => {
     setIsCarPickerOpen(false);
