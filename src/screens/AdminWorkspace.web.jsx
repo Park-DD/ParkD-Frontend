@@ -29,7 +29,7 @@ function Summary({ data, page, go, confirm }) {
     <section className="ops-card">
       {(page === 'health' ? [
         ['API', 'Online · ' + Math.floor(data.uptime / 60) + ' min uptime'], ['PostgreSQL','Connected'],
-        ['Web map loads · 30 days',number(data.loads)], ['Latest sign update',date(data.latest)],
+        ['Web map loads · 30 days',number(data.loads)], ['Latest sign update',date(data.latest)], ['Latest active import',date(data.lastImport)],
       ] : [['Email configuration', data.email ? 'Configured' : 'Not configured'],
         ['Recorded deliveries',number(data.sent)], ['Failed attempts · 24 hours',number(data.failed)]]
       ).map(([k,v]) => <div className="ops-line" key={k}><span>{k}</span><strong>{v}</strong></div>)}
@@ -44,13 +44,13 @@ function Summary({ data, page, go, confirm }) {
   const peak = Math.max(1, ...data.recent.map(row => +row.count));
   return <div className="ops-stack">
     <div className="ops-stats">{stats.map(([label,value,to]) => <div className="ops-card" key={label}>
-      <small>{label}</small><strong>{number(value)}</strong>
+      <small>{label}</small><strong>{value === null ? 'Unavailable' : number(value)}</strong>
       {to && <button aria-label={'Open ' + pages[to]} onClick={() => go(to)}>↗</button>}
     </div>)}</div>
     <div className="ops-grid">
       <section className="ops-card"><h2>Daily activity</h2><p>Unique authenticated visitors over 30 days · UTC</p>
         <div className="ops-chart">{Array.from({ length: 30 }, (_, i) => {
-          const day = new Date(Date.now() - (29-i)*86400000).toISOString().slice(0,10);
+          const day = new Date(Date.parse(data.today) - (29-i)*86400000).toISOString().slice(0,10);
           const count = data.recent.find(r => r.day === day)?.count || 0;
           return <div key={day} title={day + ' · ' + count} aria-label={day + ' · ' + count}
             style={{ height: Math.max(2, count / peak * 100) + '%', background: +count ? '#2563eb' : '#dbe4ef' }} />;
@@ -102,7 +102,7 @@ export default function AdminWorkspace({ getToken, onClose }) {
     e.preventDefault();
     if (busy) return;
     const reason = new FormData(e.currentTarget).get('reason').trim();
-    if (!reason) return;
+    if (!reason) { setError('Enter a reason for this change.'); return; }
     setBusy(true);
     try {
       await api(pending.path, pending.method, { ...pending.payload, reason });
@@ -118,7 +118,7 @@ export default function AdminWorkspace({ getToken, onClose }) {
         onClick={() => { if (page !== key) go(key); }}>{label}</button>)}
       <button onClick={onClose}>← Back to map</button>
     </nav>
-    <main key={page}>
+    <main key={page + offset}>
       <header><div><small>PARKD / OPERATIONS</small><h1>{pages[page]}</h1></div>
         {page !== 'imports' && <button onClick={reset}>Refresh</button>}</header>
       {page === 'imports' ? <div className="ops-import"><AdminImports onBack={() => go('history')} backLabel="Import history" /></div> :

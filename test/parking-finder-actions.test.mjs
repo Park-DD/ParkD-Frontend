@@ -382,3 +382,30 @@ test('web profile and Add car reverse a pending dismissal on another tap', t => 
     assert.equal(panel(), undefined);
   }
 });
+
+test('reporting a public sign sends only its ID and the report description', async () => {
+  const state = [];
+  let cursor = 0;
+  const sent = [];
+  const Report = component('ReportSign', {
+    react: { useState(initial) {
+      const i = cursor++;
+      if (!(i in state)) state[i] = initial;
+      return [state[i], value => { state[i] = value; }];
+    } },
+    'react-native': native,
+    '../lib/parkingApi': { operationsRequest: async (_, path, method, payload) => sent.push({ path, method, payload }) },
+  });
+  const render = () => {
+    cursor = 0;
+    return Report({ sign: { id: 'public-sign', latitude: 40, longitude: -74 }, getToken: () => {} });
+  };
+  press(render(), 'Report a sign issue');
+  press(render(), 'Removed sign');
+  flatten(render()).find(node => node.type === 'TextInput').props.onChangeText('  Pole is gone  ');
+  press(render(), 'Submit report');
+  await Promise.resolve();
+  assert.deepEqual(sent, [{ path: 'reports', method: 'POST',
+    payload: { signId: 'public-sign', category: 'Removed sign', note: 'Pole is gone' } }]);
+  assert.ok(flatten(render()).some(node => node.props.accessibilityRole === 'alert'));
+});

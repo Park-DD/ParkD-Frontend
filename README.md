@@ -132,3 +132,11 @@ Clerk's native config plugin prints two routine “plugin loaded” messages eac
 For JavaScript, open React Native DevTools by pressing `j` in the Expo terminal with a development build connected. On web, use the browser Console and Network tabs. For HTTP failures, see “Reading the API logs” in the backend README. When sharing a log excerpt, remove tokens, user data, and coordinates.
 
 See Expo's [log locations and commands](https://docs.expo.dev/workflow/logging/) for platform-specific details.
+
+## Admin workspace and sign reports
+
+Use a Clerk account with public metadata role `admin`. On web, open the profile photo and choose **Admin dashboard**. Use **Back to map** to return. Native administrators retain the mobile CSV importer.
+
+Open **Signs & map** to search by street, borough, code or ID. Select a result, move its pin if needed, and review the changes. Enter a reason to commit an edit. Report decisions are separate from public rule changes. **Import history** covers publications made after the history feature is installed.
+
+In the parking flow, select a sign and choose **Report a sign issue**. To report a missing sign, preview a pin, check its location, and choose **Report a missing sign here**. Sending a report does not save a parking spot. Avoid personal details in the note.

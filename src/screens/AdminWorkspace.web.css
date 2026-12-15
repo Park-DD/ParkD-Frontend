@@ -18,7 +18,7 @@
 .ops h3 { font-size: 16px; }
 .ops p { color: var(--muted); margin-block: 6px; white-space: pre-wrap; }
 .ops small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.ops button:not(.mapboxgl-ctrl button), .ops input, .ops select, .ops textarea {
+.ops button:not(.mapboxgl-ctrl button), .ops input:not(.ops-import input), .ops select, .ops textarea:not(.ops-import textarea) {
   font: inherit; font-size: 14px; padding: 10px 13px; background: white; border: 1px solid #cdd8e7;
   color: inherit; border-radius: 9px; min-width: 0;
 }

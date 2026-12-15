@@ -22,7 +22,10 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
       const observer = new ResizeObserver(() => instance.resize());
       observer.observe(container.current);
       return () => { observer.disconnect(); instance.remove(); map.current = null; };
-    } catch { setFailed(true); }
+    } catch {
+      const frame = requestAnimationFrame(() => setFailed(true));
+      return () => cancelAnimationFrame(frame);
+    }
   }, []);
   useEffect(() => {
     if (Number.isFinite(lng) && Number.isFinite(lat)) map.current?.easeTo({ center: [lng,lat], zoom: 17, duration: 450 });
@@ -55,7 +58,7 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
     <div ref={container} className="ops-canvas" />
     {failed ? <p role="alert">Map unavailable. Check the Mapbox token and connection.</p> :
       <div className="ops-row">
-        {onArea && <button type="button" onClick={() => onArea(map.current.getBounds().toArray().flat().join(','))}>Search this area</button>}
+        {onArea && <button type="button" onClick={() => map.current && onArea(map.current.getBounds().toArray().flat().join(','))}>Search this area</button>}
         {onPoint && <button type="button" aria-pressed={moving} onClick={() => setMoving(!moving)}>
           {moving ? 'Click the new position · Cancel' : 'Move pin'}</button>}
       </div>}
