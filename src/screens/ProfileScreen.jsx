@@ -221,7 +221,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}
+        style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}
       >
         <View style={[styles.header, styles.formWidth]}>
           <Pressable
@@ -293,9 +293,9 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 12 }]}>
+    <View style={[styles.screen, { paddingTop: 10, paddingBottom: insets.bottom + 12 }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close cars" onPress={onBack} hitSlop={10}>
           <Text style={styles.back}>‹</Text>
         </Pressable>
         <Text style={styles.title}>Cars</Text>

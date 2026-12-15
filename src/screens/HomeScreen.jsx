@@ -153,25 +153,43 @@ export default function HomeScreen() {
       </Pressable>
       <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
       <Modal
+        transparent
         animationType="slide"
         onRequestClose={() => setIsCarsOpen(false)}
-        presentationStyle="fullScreen"
         visible={isCarsOpen}
       >
-        <ProfileScreen
-          addWhenEmpty
-          userId={userId}
-          getToken={getToken}
-          onBack={() => setIsCarsOpen(false)}
-          onCarDeleted={handleCarDeleted}
-          onCarSaved={handleCarSaved}
-        />
+        <View style={styles.sheetOverlay}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close cars"
+            style={StyleSheet.absoluteFill} onPress={() => setIsCarsOpen(false)} />
+          <View style={styles.sheet}>
+            <ProfileScreen
+              addWhenEmpty
+              userId={userId}
+              getToken={getToken}
+              onBack={() => setIsCarsOpen(false)}
+              onCarDeleted={handleCarDeleted}
+              onCarSaved={handleCarSaved}
+            />
+          </View>
+        </View>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15, 23, 42, 0.25)',
+  },
+  sheet: {
+    height: '76%',
+    maxHeight: 680,
+    overflow: 'hidden',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+  },
   container: {
     flex: 1,
   },

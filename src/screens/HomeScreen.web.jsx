@@ -1,6 +1,6 @@
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useCallback, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
@@ -9,6 +9,7 @@ import useParkedCars from '../hooks/useParkedCars';
 import AccountScreen from './AccountScreen';
 import ProfilePhoto from '../components/ProfilePhoto';
 import ProfileScreen from './ProfileScreen';
+import './CarsPanel.web.css';
 
 const carIcon = require('../../assets/images/Minimalist Front-Facing Car Icon.png');
 
@@ -142,32 +143,33 @@ export default function HomeScreen() {
         <ProfilePhoto user={user} size={40} />
       </Pressable>
       <Pressable
-        accessibilityLabel="Open cars"
+        accessibilityLabel={isCarsOpen ? "Close cars" : "Open cars"}
+        accessibilityState={{ expanded: isCarsOpen }}
         accessibilityRole="button"
         onPress={() => {
           setIsParkingMode(false);
           setSelectedParkingSign(null);
-          setIsCarsOpen(true);
+          setIsCarsOpen(open => !open);
         }}
         style={styles.carsButton}
       >
         <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
       </Pressable>
       <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setIsCarsOpen(false)}
-        visible={isCarsOpen}
-      >
-        <ProfileScreen
-          addWhenEmpty
-          userId={userId}
-          getToken={getToken}
-          onBack={() => setIsCarsOpen(false)}
-          onCarDeleted={handleCarDeleted}
-          onCarSaved={handleCarSaved}
-        />
-      </Modal>
+      {isCarsOpen && (
+        <aside className="cars-panel" aria-label="Cars">
+          <div className="cars-panel-content">
+            <ProfileScreen
+              addWhenEmpty
+              userId={userId}
+              getToken={getToken}
+              onBack={() => setIsCarsOpen(false)}
+              onCarDeleted={handleCarDeleted}
+              onCarSaved={handleCarSaved}
+            />
+          </div>
+        </aside>
+      )}
     </View>
   );
 }
