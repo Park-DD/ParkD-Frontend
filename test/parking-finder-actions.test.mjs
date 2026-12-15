@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { transformFileSync } = require('@babel/core');
@@ -9,7 +10,7 @@ const native = Object.fromEntries(['FlatList', 'Pressable', 'ScrollView', 'Switc
 native.StyleSheet = { create: styles => styles };
 
 function component(name, imports, directory = 'components') {
-  const { code } = transformFileSync(new URL(`../src/${directory}/${name}.jsx`, import.meta.url).pathname, {
+  const { code } = transformFileSync(fileURLToPath(new URL(`../src/${directory}/${name}.jsx`, import.meta.url)), {
     configFile: false,
     babelrc: false,
     plugins: [['@babel/plugin-transform-react-jsx', { pragma: 'createElement', pragmaFrag: 'Fragment' }], '@babel/plugin-transform-modules-commonjs'],
