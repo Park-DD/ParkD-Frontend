@@ -56,8 +56,8 @@
 .ops-import :is(button, [role=button]):focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .ops dialog { width: min(440px, 90vw); color: inherit; padding: 26px; }
 .ops dialog::backdrop { background: #0c193d66; }
-.ops [role=alert], .ops [role=status] { padding: 12px 16px; border-radius: 10px; background: #ffeded; color: #9f2323; }
-.ops [role=status] { color: #096349; background: #dcfce7; }
+.ops [role=alert], .ops [role=status]:not(.parking-loader) { padding: 12px 16px; border-radius: 10px; background: #ffeded; color: #9f2323; }
+.ops [role=status]:not(.parking-loader) { color: #096349; background: #dcfce7; }
 .ops pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ops summary { color: var(--blue); cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {

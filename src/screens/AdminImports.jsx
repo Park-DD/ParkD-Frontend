@@ -1,8 +1,9 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { useAuth } from '@clerk/expo';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { adminImportRequest, discardImport, uploadSignCsv } from '../lib/parkingApi';
 
@@ -129,7 +130,7 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
         <Text accessibilityRole="header" style={s.title}>Parking sign imports</Text>
         <Text style={s.muted}>{job?.name || 'Review a city’s original CSV before making changes.'}</Text>
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-        {busy ? <View style={s.card}><ActivityIndicator /><Text style={s.heading}>{busy}</Text></View>
+        {busy ? <ParkingLoader label={busy} />
           : !job ? (
             <View style={s.card}>
               <Text style={s.tag}>01   /   SOURCE FILE</Text>

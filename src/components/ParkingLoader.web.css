@@ -1,0 +1,24 @@
+.parking-loader[role=status] {
+  display: grid; place-items: center; align-content: center; gap: 8px;
+  min-height: clamp(180px, 42vh, 380px); background: transparent;
+  color: #546780; font: 600 15px/1.5 system-ui, sans-serif;
+}
+.parking-loader svg { max-width: 100%; height: auto; color: #205ad0; }
+.parking-loader span { text-align: center; }
+.parking-loader.compact {
+  min-height: 0;
+  grid-template-columns: minmax(60px, 96px) minmax(0, auto);
+  justify-content: center;
+  font-size: 13px;
+}
+.parking-loader.compact span { text-align: left; }
+.parking-loader-car { transform: translateX(79px); }
+@media (prefers-reduced-motion: no-preference) {
+  .parking-loader-car { animation: parking-arrival 2.6s ease-in-out infinite; }
+}
+@keyframes parking-arrival {
+  0% { transform: translateX(6px); opacity: 0; }
+  14% { opacity: 1; }
+  65%, 86% { transform: translateX(79px); opacity: 1; }
+  100% { transform: translateX(79px); opacity: 0; }
+}

@@ -1,3 +1,4 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { operationsRequest } from '../lib/parkingApi';
 import AdminImports from './AdminImports';
@@ -135,7 +136,7 @@ export default function AdminWorkspace({ getToken, onClose }) {
           <button key={status} aria-pressed={(filters.status || 'open') === status} onClick={() => go(page,{ status })}>{status}</button>)}</div>}
         {error && !pending && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        {!data && !error && <p>Loading…</p>}
+        {!data && !error && <ParkingLoader label={`Loading ${pages[page].toLowerCase()}…`} />}
         {data && summary && <Summary data={data} page={page} go={go} confirm={confirm} />}
         {data && !summary && !rows.length && <section className="ops-card"><h2>No matching records</h2>
           <p>{page === 'signs' ? 'Clear your filters or import a sign dataset.' : 'There are no items in this view.'}</p></section>}
