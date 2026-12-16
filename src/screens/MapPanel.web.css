@@ -26,19 +26,19 @@
   max-height: inherit;
 }
 
-/* Keep the loader, vehicle list and editor in the same viewport-capped frame. */
-.cars-panel {
+/* Profile and Cars share one frame through loading, viewing and editing. */
+.account-panel {
   width: 480px;
   height: 680px;
   resize: none;
   background: white;
 }
 
-.cars-panel .map-panel-content {
+.account-panel .map-panel-content {
   height: 100%;
 }
 
-.cars-panel .map-panel-content > * {
+.account-panel .map-panel-content > * {
   flex: 1 1 0;
   background-color: white;
 }

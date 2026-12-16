@@ -386,6 +386,7 @@ test('web map panels reverse dismissal and keep parking details through the exit
     () => render().find(node => node.type === 'ParkingAssistant').props.onOpenProfile(),
   ]) {
     toggle();
+    assert.equal(panel().props.className, 'map-panel account-panel');
     assert.equal(panel().props['data-closing'], false);
     toggle();
     assert.equal(panel().props['data-closing'], true);
@@ -401,7 +402,6 @@ test('web map panels reverse dismissal and keep parking details through the exit
 
   const assistant = () => render().find(node => node.type === 'ParkingAssistant').props;
   assistant().onOpenProfile();
-  assert.equal(panel().props.className, 'map-panel cars-panel');
   assert.equal(panel().props.inert, false);
   assert.ok(flatten(panel()).some(node => node.type === 'ProfileScreen'));
   assistant().onParkingModeChange(true);

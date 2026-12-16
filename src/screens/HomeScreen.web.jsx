@@ -115,7 +115,7 @@ export default function HomeScreen() {
     return (
       <aside
         ref={isParkingMode ? parkingPanelRef : undefined}
-        className={isParkingMode ? 'map-panel parking-panel' : showingCars ? 'map-panel cars-panel' : 'map-panel'}
+        className={isParkingMode ? 'map-panel parking-panel' : 'map-panel account-panel'}
         data-closing={closing}
         inert={closing}
         aria-label={label}
