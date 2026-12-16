@@ -18,13 +18,14 @@
 .ops h3 { font-size: 16px; }
 .ops p { color: var(--muted); margin-block: 6px; white-space: pre-wrap; }
 .ops small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.ops button:not(.mapboxgl-ctrl button), .ops input:not(.ops-import input), .ops select, .ops textarea:not(.ops-import textarea) {
+/* The embedded React Native importer supplies its own button and label colors. */
+.ops button:not(.mapboxgl-ctrl button, .ops-import button), .ops input:not(.ops-import input), .ops select, .ops textarea:not(.ops-import textarea) {
   font: inherit; font-size: 14px; padding: 10px 13px; background: white; border: 1px solid #cdd8e7;
   color: inherit; border-radius: 9px; min-width: 0;
 }
-.ops button:not(.mapboxgl-ctrl button) { font-weight: 600; cursor: pointer; transition: background .18s; }
-.ops button:disabled { opacity: .48; cursor: default; }
-.ops button:not(.mapboxgl-ctrl button):is(:hover,[aria-pressed=true]) { background: #eaf2ff; color: #194ba3; border-color: #abcaff; }
+.ops button:not(.mapboxgl-ctrl button, .ops-import button) { font-weight: 600; cursor: pointer; transition: background .18s; }
+.ops button:disabled:not(.ops-import button) { opacity: .48; cursor: default; }
+.ops button:not(.mapboxgl-ctrl button, .ops-import button):is(:hover,[aria-pressed=true]) { background: #eaf2ff; color: #194ba3; border-color: #abcaff; }
 .ops button.primary:not(.mapboxgl-ctrl button) { background: var(--blue); color: white; border-color: transparent; }
 .ops button.primary:hover { filter: brightness(.92); }
 .ops nav button:not(.mapboxgl-ctrl button) { background: transparent; text-align: left; border: 0; color: #c3d1e6; white-space: nowrap; }
@@ -51,7 +52,8 @@
 .ops-canvas { height: 310px; border-radius: 12px; margin-bottom: 12px; background: #eef3fa; }
 .ops .ops-map .ops-pin:not(.mapboxgl-ctrl button) { padding: 0; border: 3px solid white; border-radius: 50%; width: 19px; height: 19px; background: #1e56c7; box-shadow: 0 1px 5px #102c5680; }
 .ops .ops-map .ops-pin.selected:not(.mapboxgl-ctrl button) { background: #c7421d; z-index: 2; width: 25px; height: 25px; }
-.ops-import { display: flex; flex-direction: column; height: calc(100dvh - 190px); }
+.ops-import { display: flex; flex-direction: column; height: max(420px, calc(100dvh - 190px)); }
+.ops-import :is(button, [role=button]):focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 .ops dialog { width: min(440px, 90vw); color: inherit; padding: 26px; }
 .ops dialog::backdrop { background: #0c193d66; }
 .ops [role=alert], .ops [role=status] { padding: 12px 16px; border-radius: 10px; background: #ffeded; color: #9f2323; }
