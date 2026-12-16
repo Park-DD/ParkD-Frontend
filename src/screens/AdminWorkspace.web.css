@@ -49,6 +49,11 @@
 .ops .ops-list button:not(.mapboxgl-ctrl button) { display: grid; gap: 4px; text-align: left; border-color: transparent; overflow-wrap: anywhere; }
 .ops-list span { font-weight: 400; font-size: 13px; }
 .ops-map { min-width: 0; margin-bottom: 12px; }
+.ops-map-frame { position: relative; }
+.ops-map-frame > .parking-loader {
+  position: absolute; inset: 0; background: #eef3fa; border-radius: 12px;
+  min-height: 0; pointer-events: none; z-index: 3;
+}
 .ops-canvas { height: 310px; border-radius: 12px; margin-bottom: 12px; background: #eef3fa; }
 .ops .ops-map .ops-pin:not(.mapboxgl-ctrl button) { padding: 0; border: 3px solid white; border-radius: 50%; width: 19px; height: 19px; background: #1e56c7; box-shadow: 0 1px 5px #102c5680; }
 .ops .ops-map .ops-pin.selected:not(.mapboxgl-ctrl button) { background: #c7421d; z-index: 2; width: 25px; height: 25px; }

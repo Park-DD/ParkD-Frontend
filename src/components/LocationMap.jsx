@@ -1,7 +1,8 @@
+import ParkingLoader from './ParkingLoader';
 import { carPaint } from '../lib/carColors';
 import Mapbox, { Camera, CircleLayer, Logger, MapView, ShapeSource, SymbolLayer, VectorSource } from '@rnmapbox/maps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useCurrentLocation from '../hooks/useCurrentLocation';
 import { getStartupMapViewport, neighborhoodZoom } from '../lib/mapStartupViewport';
@@ -324,7 +325,7 @@ export default function LocationMap({
     return (
       <View style={[styles.container, { width, height }]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator accessibilityLabel="Loading map" />
+          <ParkingLoader label="Loading map" />
         </View>
       </View>
     );

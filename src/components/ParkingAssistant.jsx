@@ -1,8 +1,8 @@
+import ParkingLoader from './ParkingLoader';
 import ReportSign from './ReportSign';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  ActivityIndicator,
   Keyboard,
   Platform,
   Pressable,
@@ -379,7 +379,7 @@ export default function ParkingAssistant({
   if (!parkingState && !loadError && !parkedCars.length) {
     return (
       <View onLayout={measureParkingPanel} style={[styles.panel, styles.loadingPanel, { bottom: insets.bottom + 12 }]}>
-        <ActivityIndicator accessibilityLabel="Loading parking information" />
+        <ParkingLoader compact label="Loading parking information" />
       </View>
     );
   }
@@ -546,10 +546,7 @@ export default function ParkingAssistant({
                   </Text>
                 </Pressable>
                 {isLoadingSign ? (
-                  <View style={styles.searchingRow}>
-                    <ActivityIndicator size="small" />
-                    <Text style={styles.mutedText}>Loading sign rules</Text>
-                  </View>
+                  <ParkingLoader compact label="Loading sign rules" />
                 ) : null}
                 {selectedParkingSign.signs?.length ? (
                   <View style={styles.signRules}>
@@ -1241,12 +1238,6 @@ const styles = StyleSheet.create({
   confirmParkingText: {
     paddingVertical: 8,
     textAlign: 'center',
-  },
-  searchingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 2,
   },
   errorText: {
     color: '#b91c1c',

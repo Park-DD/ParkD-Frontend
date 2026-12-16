@@ -1,3 +1,4 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -5,6 +6,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
   const container = useRef(null);
   const map = useRef(null);
+  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [moving, setMoving] = useState(false);
   const focus = point || selected;
@@ -18,6 +20,7 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
       });
       map.current = instance;
       instance.addControl(new mapboxgl.NavigationControl({ showCompass: false }));
+      instance.once('load', () => { setReady(true); setFailed(false); });
       instance.on('error', e => { if (!instance.loaded() && !e.sourceId) setFailed(true); });
       const observer = new ResizeObserver(() => instance.resize());
       observer.observe(container.current);
@@ -55,7 +58,10 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
     return () => instance.off('click', move);
   }, [moving,onPoint]);
   return <div className="ops-map">
-    <div ref={container} className="ops-canvas" />
+    <div className="ops-map-frame">
+      <div ref={container} className="ops-canvas" />
+      {!failed && !ready && <ParkingLoader label="Loading sign map" />}
+    </div>
     {failed ? <p role="alert">Map unavailable. Check the Mapbox token and connection.</p> :
       <div className="ops-row">
         {onArea && <button type="button" onClick={() => map.current && onArea(map.current.getBounds().toArray().flat().join(','))}>Search this area</button>}

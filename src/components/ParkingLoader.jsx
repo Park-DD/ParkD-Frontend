@@ -13,14 +13,14 @@ export default function ParkingLoader({ label, compact = false }) {
   useEffect(() => {
     if (reduced) return;
     const loop = Animated.loop(Animated.timing(progress, {
-      toValue: 1, duration: 2600, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+      toValue: 1, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true, isInteraction: false,
     }));
     loop.start();
     return () => loop.stop();
   }, [progress, reduced]);
 
   const translateX = reduced ? 79 : progress.interpolate({
-    inputRange: [0, 0.65, 1], outputRange: [6, 79, 79], easing: Easing.inOut(Easing.ease),
+    inputRange: [0, 0.65, 1], outputRange: [6, 79, 79],
   });
   const opacity = reduced ? 1 : progress.interpolate({
     inputRange: [0, 0.14, 0.86, 1], outputRange: [0, 1, 1, 0],

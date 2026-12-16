@@ -1,7 +1,7 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { CarColorPicker } from '../components/CarColorPicker';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -212,7 +212,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
   if (!parkingState && !loadError) {
     return (
       <View style={[styles.screen, styles.centered]}>
-        <ActivityIndicator accessibilityLabel="Loading profile" />
+        <ParkingLoader label="Loading cars" />
       </View>
     );
   }

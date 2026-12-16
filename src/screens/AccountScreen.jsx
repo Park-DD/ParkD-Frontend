@@ -1,3 +1,4 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +60,9 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
 
   const content = (
     <>
-      {admin && page === 'admin' ? (
+      {page && !user ? (
+        <ParkingLoader label="Loading profile" />
+      ) : admin && page === 'admin' ? (
         <AdminImports key={user.id} onBack={back} />
       ) : page === 'settings' ? (
         <AccountSettings user={user} onBack={back} onClose={close} />

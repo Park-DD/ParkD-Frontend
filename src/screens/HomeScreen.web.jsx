@@ -1,7 +1,8 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapControls.web';
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
@@ -87,7 +88,7 @@ export default function HomeScreen() {
   if (!isLoaded) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator accessibilityLabel="Loading account" />
+        <ParkingLoader label="Loading account" />
       </View>
     );
   }
@@ -103,7 +104,7 @@ export default function HomeScreen() {
   if (!isMapViewportLoaded) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator accessibilityLabel="Restoring map position" />
+        <ParkingLoader label="Restoring map position" />
       </View>
     );
   }

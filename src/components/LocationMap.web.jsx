@@ -1,3 +1,4 @@
+import ParkingLoader from './ParkingLoader';
 import { useAuth } from '@clerk/expo';
 import { operationsRequest } from '../lib/parkingApi';
 import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapControls.web';
@@ -285,7 +286,15 @@ export default function LocationMap({
       map.touchZoomRotate.enable();
       map.doubleClickZoom.enable();
       mapRef.current = map;
+      const onStyleError = event => {
+        if (!event.sourceId && !map.isStyleLoaded()) {
+          setError('Map unavailable. Check your connection and Mapbox configuration.');
+        }
+      };
+      map.on('error', onStyleError);
       map.on('load', () => {
+        map.off('error', onStyleError);
+        setError(null);
         if (parkingSignTileUrl) {
           map.addSource('parking-signs', {
             type: 'vector',
@@ -518,10 +527,10 @@ export default function LocationMap({
     }
   }, [isMapLoaded, location]);
 
-  if (configurationError || error) {
+  if (configurationError) {
     return (
       <div role="alert" style={styles.message}>
-        {configurationError || error}
+        {configurationError}
       </div>
     );
   }
@@ -529,6 +538,11 @@ export default function LocationMap({
   return (
     <>
       <div ref={mapContainerRef} style={styles.map} />
+      {!isMapLoaded && (
+        <div style={styles.loading}>
+          {error ? <div role="alert" style={styles.message}>{error}</div> : <ParkingLoader label="Loading map" />}
+        </div>
+      )}
       <div
         style={{
           ...styles.zoomControls,
@@ -586,6 +600,10 @@ const styles = {
     position: 'fixed',
     inset: 0,
     backgroundColor: '#0f172a',
+  },
+  loading: {
+    position: 'fixed', inset: 0, display: 'grid', placeItems: 'center',
+    backgroundColor: '#f4f7fb', pointerEvents: 'none',
   },
   message: {
     alignItems: 'center',

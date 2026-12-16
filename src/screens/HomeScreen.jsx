@@ -1,6 +1,7 @@
+import ParkingLoader from '../components/ParkingLoader';
 import { useAuth, useUser } from '@clerk/expo';
 import { AuthView } from '@clerk/expo/native-components';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LocationMap from '../components/LocationMap';
@@ -57,7 +58,7 @@ export default function HomeScreen() {
   if (!isLoaded) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator accessibilityLabel="Loading account" />
+        <ParkingLoader label="Loading account" />
       </View>
     );
   }
@@ -69,7 +70,7 @@ export default function HomeScreen() {
   if (!isMapViewportLoaded) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator accessibilityLabel="Restoring map position" />
+        <ParkingLoader label="Restoring map position" />
       </View>
     );
   }

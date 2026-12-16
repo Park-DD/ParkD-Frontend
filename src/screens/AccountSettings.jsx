@@ -1,3 +1,4 @@
+import ParkingLoader from '../components/ParkingLoader';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -139,7 +140,7 @@ export default function AccountSettings({ user, onBack, onClose }) {
     return 'Password saved.';
   }
 
-  if (!user) return null;
+  if (!user) return <ParkingLoader label="Loading account settings" />;
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={[styles.width, styles.header]}>
