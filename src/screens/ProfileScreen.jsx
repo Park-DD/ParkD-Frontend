@@ -67,7 +67,7 @@ function TrashIcon() {
   );
 }
 
-export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, onCarDeleted, onCarSaved, onReady }) {
+export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, onCarDeleted, onCarSaved }) {
   const insets = useSafeAreaInsets();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -99,16 +99,6 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
       isMounted = false;
     };
   }, [addWhenEmpty, userId]);
-
-  const loaded = Boolean(parkingState || loadError);
-  useEffect(() => {
-    if (!loaded || !onReady) return;
-    // Give the hidden list, empty form or error a layout pass before sliding in.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(onReady);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [loaded, onReady]);
 
   const updateForm = (key, value) => {
     setActionError(null);
@@ -219,8 +209,7 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
     }
   };
 
-  if (!loaded) {
-    if (onReady) return null;
+  if (!parkingState && !loadError) {
     return (
       <View style={[styles.screen, styles.centered]}>
         <ParkingLoader label="Loading cars" />

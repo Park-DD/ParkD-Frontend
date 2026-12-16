@@ -32,11 +32,8 @@ export default function HomeScreen() {
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
   const [panel, setPanelContent] = useState(null);
   const [closing, setClosing] = useState(false);
-  const [carsReady, setCarsReady] = useState(false);
-  const revealCars = useCallback(() => setCarsReady(true), []);
   const isParkingMode = panel === 'parking';
   const showPanel = useCallback(next => {
-    if (next !== 'cars') setCarsReady(false);
     if (next !== 'parking') {
       setSelectedParkingSign(null);
       setSelectedParkingLocation(null);
@@ -63,7 +60,6 @@ export default function HomeScreen() {
   }, [closing, showPanel]);
 
   const showingCars = panel === 'cars';
-  const preparingCars = showingCars && !carsReady;
   const isCarsOpen = showingCars && !closing;
   const isAccountOpen = Boolean(panel && !isParkingMode && !showingCars && !closing);
   const updateParkingSearchCenter = useCallback(nextCenter => {
@@ -119,10 +115,9 @@ export default function HomeScreen() {
     return (
       <aside
         ref={isParkingMode ? parkingPanelRef : undefined}
-        className={isParkingMode ? 'map-panel parking-panel' : 'map-panel'}
+        className={isParkingMode ? 'map-panel parking-panel' : showingCars ? 'map-panel cars-panel' : 'map-panel'}
         data-closing={closing}
-        data-preparing={preparingCars}
-        inert={closing || preparingCars}
+        inert={closing}
         aria-label={label}
       >
         <div key={step} className="map-panel-content">{content}</div>
@@ -204,18 +199,12 @@ export default function HomeScreen() {
       >
         <Image resizeMode="contain" source={carIcon} style={{ width: 44, height: 44 }} />
       </Pressable>
-      {preparingCars && !closing && (
-        <div className="cars-loading">
-          <ParkingLoader compact label="Loading cars" />
-        </div>
-      )}
       {panel === 'admin' && user?.publicMetadata?.role === 'admin' ? (
         <AdminWorkspace getToken={getToken} onClose={() => setPanelContent(null)} />
       ) : panel && !isParkingMode && renderPanel(
         showingCars ? (
           <ProfileScreen
             addWhenEmpty
-            onReady={revealCars}
             userId={userId}
             getToken={getToken}
             onBack={() => setPanel(null)}

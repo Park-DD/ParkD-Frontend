@@ -115,6 +115,7 @@ test('notifies the parking picker only after a new car is saved', async () => {
   let finishSaving;
   let saveNotifications = 0;
   const Profile = component('ProfileScreen', {
+    '../components/ParkingLoader': 'ParkingLoader',
     '../components/CarColorPicker': { __esModule: true, default: () => null, CarColorPicker: 'CarColorPicker' },
     react: {
       useEffect() {},
@@ -149,6 +150,12 @@ test('notifies the parking picker only after a new car is saved', async () => {
     return Profile({ onCarSaved: () => { saveNotifications += 1; } });
   };
 
+  const initialCars = state[0];
+  state[0] = null;
+  const loader = flatten(render()).find(node => node.type === 'ParkingLoader');
+  assert.equal(loader.props.label, 'Loading cars');
+  assert.ok(!loader.props.compact);
+  state[0] = initialCars;
   const list = flatten(render()).find(node => node.type === 'ScrollView');
   assert.ok(list);
   assert.ok(!flatten(list).some(node => node.props.children === '\uFF0B Add car'),
@@ -365,7 +372,6 @@ test('web map panels reverse dismissal and keep parking details through the exit
     '../components/ParkingAssistant': 'ParkingAssistant',
     '../components/LocationMap': 'LocationMap',
     '../components/ProfilePhoto': 'ProfilePhoto',
-    '../components/ParkingLoader': 'ParkingLoader',
     './AccountScreen': 'AccountScreen',
     './AdminWorkspace.web': 'AdminWorkspace',
     './ProfileScreen': 'ProfileScreen',
@@ -394,22 +400,10 @@ test('web map panels reverse dismissal and keep parking details through the exit
   }
 
   const assistant = () => render().find(node => node.type === 'ParkingAssistant').props;
-  const loader = () => render().find(node => node.type === 'ParkingLoader');
   assistant().onOpenProfile();
-  assert.equal(loader().props.compact, true);
-  assert.equal(panel().props.inert, true);
-  render().find(node => node.type === 'ProfileScreen').props.onReady();
-  assert.equal(loader(), undefined);
+  assert.equal(panel().props.className, 'map-panel cars-panel');
   assert.equal(panel().props.inert, false);
-  assistant().onOpenProfile();
-  render();
-  dismiss();
-  assistant().onOpenProfile();
-  assert.equal(loader().props.label, 'Loading cars');
-  assistant().onOpenProfile();
-  assert.equal(loader(), undefined);
-  dismiss();
-  assert.equal(panel(), undefined);
+  assert.ok(flatten(panel()).some(node => node.type === 'ProfileScreen'));
   assistant().onParkingModeChange(true);
   const parking = () => assistant().renderParkingPanel('content');
   assert.equal(parking().props.className, 'map-panel parking-panel');

@@ -1,29 +1,16 @@
-.cars-loading,
 .map-panel {
   position: fixed;
   --panel-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   inset: auto auto var(--panel-bottom) 12px;
-  border-radius: 16px;
-  background: #f8fafc;
-  box-shadow: 0 6px 30px #0f172a26, 0 0 0 1px #0f172a12;
-}
-
-.cars-loading {
-  padding: 6px 16px 6px 10px;
-  max-width: calc(100vw - 120px);
-}
-
-.map-panel[data-preparing="true"] {
-  visibility: hidden;
-}
-
-.map-panel {
   max-height: calc(100dvh - var(--panel-bottom) - 12px);
   width: 440px;
   min-width: 320px;
   max-width: min(560px, 55vw);
   resize: horizontal;
   overflow: hidden;
+  border-radius: 16px;
+  background: #f8fafc;
+  box-shadow: 0 6px 30px #0f172a26, 0 0 0 1px #0f172a12;
 }
 
 .map-panel-content {
@@ -39,9 +26,25 @@
   max-height: inherit;
 }
 
+/* Keep the loader, vehicle list and editor in the same viewport-capped frame. */
+.cars-panel {
+  width: 480px;
+  height: 680px;
+  resize: none;
+  background: white;
+}
+
+.cars-panel .map-panel-content {
+  height: 100%;
+}
+
+.cars-panel .map-panel-content > * {
+  flex: 1 1 0;
+  background-color: white;
+}
+
 /* Leave the bottom toggle reachable when the panel overlaps the map controls. */
 @media (max-width: 1360px) {
-  .cars-loading,
   .map-panel {
     --panel-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
@@ -90,13 +93,12 @@
     }
   }
 
-  .map-panel[data-preparing="true"],
   .map-panel[data-closing="true"] {
     transform: translate(var(--panel-offset, calc(-100% - 12px), 0));
     transition: transform 400ms cubic-bezier(.42,0,.58,1);
   }
 
-  .map-panel[data-preparing="false"] .map-panel-content > *,
+  .map-panel-content > *,
   #car-delete-confirmation {
     animation: page-enter 380ms cubic-bezier(.24,.64,.28,1) both;
   }
