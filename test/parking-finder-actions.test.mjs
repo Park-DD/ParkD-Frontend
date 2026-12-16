@@ -429,3 +429,28 @@ test('reporting a public sign sends only its ID and the report description', asy
     payload: { signId: 'public-sign', category: 'Removed sign', note: 'Pole is gone' } }]);
   assert.ok(flatten(render()).some(node => node.props.accessibilityRole === 'alert'));
 });
+
+test('web parking loader announces the task and keeps the illustration decorative at both sizes', () => {
+  const Loader = component('ParkingLoader.web', {});
+  const { renderToStaticMarkup } = require('react-dom/server');
+  for (const compact of [false, true]) {
+    const markup = renderToStaticMarkup(createElement(Loader, { compact, label: 'Loading map' }));
+    assert.match(markup, /role="status"/);
+    assert.match(markup, /<svg [^>]*aria-hidden="true"/);
+    assert.match(markup, /<span>Loading map<\/span>/);
+    assert.equal(markup.includes('parking-loader compact'), compact);
+  }
+});
+
+test('reduced motion keeps the native loader parked without starting an animation', () => {
+  const Loader = component('ParkingLoader', {
+    react: { useState: initial => [initial()], useEffect: setup => setup() },
+    'react-native-reanimated': { useReducedMotion: () => true },
+    'react-native': { ...native, Animated: { Value: class {}, View: 'Car' } },
+  });
+  const tree = Loader({ label: 'Loading sign rules', compact: true });
+  assert.equal(tree.props.accessibilityLabel, 'Loading sign rules');
+  const car = flatten(tree).find(node => node.type === 'Car');
+  assert.equal(car.props.style[1].opacity, 1);
+  assert.equal(car.props.style[1].transform[0].translateX, 79);
+});
