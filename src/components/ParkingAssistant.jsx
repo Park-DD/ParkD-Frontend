@@ -781,9 +781,9 @@ export default function ParkingAssistant({
 const styles = StyleSheet.create({
   panel: {
     position: 'absolute',
-    left: 16,
+    left: Platform.OS === 'web' ? 12 : 16,
     right: 16,
-    alignSelf: 'center',
+    alignSelf: Platform.OS === 'web' ? 'flex-start' : 'center',
     maxWidth: 480,
     maxHeight: '34%',
     borderRadius: 20,

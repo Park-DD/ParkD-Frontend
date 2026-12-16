@@ -1,6 +1,8 @@
 .map-panel {
   position: fixed;
-  inset: 12px auto 12px 12px;
+  --panel-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  inset: auto auto var(--panel-bottom) 12px;
+  height: min(680px, calc(100dvh - var(--panel-bottom) - 12px));
   width: 380px;
   min-width: 320px;
   max-width: min(560px, 55vw);
@@ -20,15 +22,15 @@
 /* Leave the bottom toggle reachable when the panel overlaps the map controls. */
 @media (max-width: 1360px) {
   .map-panel {
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    --panel-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
 }
 
 @media (max-width: 680px) {
   .map-panel {
     --panel-offset: 0, calc(100% + 80px + env(safe-area-inset-bottom, 0px));
-    inset: auto 0 calc(80px + env(safe-area-inset-bottom, 0px));
-    width: 100% !important;
+    left: 8px;
+    width: calc(100% - 88px) !important;
     min-width: 0;
     max-width: none;
     height: clamp(40dvh, calc(100dvh - 222px - env(safe-area-inset-bottom, 0px)), 76dvh);
@@ -39,10 +41,10 @@
 
 /* Size to the current step. Only exceptionally long reports or rule lists overflow. */
 .parking-panel {
-  bottom: auto;
+  --panel-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: 420px;
   height: auto;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - var(--panel-bottom) - 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -53,8 +55,6 @@
 
 @media (max-width: 680px) {
   .parking-panel {
-    inset: auto auto calc(12px + env(safe-area-inset-bottom, 0px)) 8px;
-    width: calc(100% - 88px) !important;
     max-height: calc(100dvh - 154px - env(safe-area-inset-bottom, 0px));
   }
 }
