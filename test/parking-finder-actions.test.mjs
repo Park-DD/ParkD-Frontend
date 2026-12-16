@@ -319,7 +319,7 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
   assert.deepEqual(actions, ['signOut', 'close']);
 });
 
-test('web profile and Add car reverse a pending dismissal on another tap', t => {
+test('web map panels reverse dismissal and keep parking details through the exit animation', t => {
   let cursor = 0;
   const state = [];
   let dismiss;
@@ -342,6 +342,7 @@ test('web profile and Add car reverse a pending dismissal on another tap', t => 
     'react-native': { ...native, Image: 'Image' },
     react: {
       useCallback: callback => callback,
+      useRef: current => ({ current }),
       useState(initial) {
         const index = cursor++;
         if (!(index in state)) state[index] = initial;
@@ -381,6 +382,25 @@ test('web profile and Add car reverse a pending dismissal on another tap', t => 
     dismiss();
     assert.equal(panel(), undefined);
   }
+
+  const assistant = () => render().find(node => node.type === 'ParkingAssistant').props;
+  assistant().onParkingModeChange(true);
+  const parking = () => assistant().renderParkingPanel('content');
+  assert.equal(parking().props.className, 'map-panel parking-panel');
+  assert.equal(parking().props.children.key, 'options');
+  assistant().onPickingParkingLocationChange(true);
+  assert.equal(parking().props.children.key, 'pick');
+  render().find(node => node.type === 'LocationMap').props.onParkingLocationPick({ latitude: 40, longitude: -74 });
+  assert.equal(parking().props.children.key, 'pin');
+  assistant().onParkingSignSelect({ id: 'sign-1' });
+  assert.equal(parking().props.children.key, 'sign-1');
+  assistant().onParkingModeChange(false);
+  assert.equal(parking().props['data-closing'], true);
+  assert.equal(assistant().selectedParkingSign.id, 'sign-1');
+  dismiss();
+  assert.equal(assistant().isParkingMode, false);
+  assert.equal(assistant().selectedParkingSign, null);
+  assert.equal(assistant().selectedParkingLocation, null);
 });
 
 test('reporting a public sign sends only its ID and the report description', async () => {

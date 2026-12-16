@@ -46,6 +46,8 @@ function getCarName(car) {
   return car?.name || (car ? `${car.make} ${car.model}` : 'Your car');
 }
 
+const RulesList = Platform.OS === 'web' ? View : ScrollView;
+
 export default function ParkingAssistant({
   userId,
   getToken,
@@ -65,6 +67,7 @@ export default function ParkingAssistant({
   onParkedCarSelect,
   isParkingMode,
   onParkingModeChange,
+  renderParkingPanel,
   selectedParkingSign,
   onParkingSignSelect,
   carsPanelOpen = false,
@@ -277,9 +280,6 @@ export default function ParkingAssistant({
         candidate.id === car.id ? { ...candidate, parking } : candidate
       )).filter(candidate => candidate.parking));
       onParkingModeChange(false);
-      onParkingSignSelect(null);
-      onPickingParkingLocationChange(false);
-      onSelectedParkingLocationChange(null);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Parking spot could not be saved.');
     } finally {
@@ -346,11 +346,8 @@ export default function ParkingAssistant({
 
   const cancelParking = () => {
     onParkingModeChange(false);
-    onParkingSignSelect(null);
     closeCarPicker();
     setActionError(null);
-    onPickingParkingLocationChange(false);
-    onSelectedParkingLocationChange(null);
   };
 
   const chooseCar = async car => {
@@ -424,11 +421,8 @@ export default function ParkingAssistant({
     );
   }
 
-  return isParkingMode ? (
-    <View
-      onLayout={measureParkingPanel}
-      style={[styles.panel, { bottom: insets.bottom + 12 }]}
-    >
+  if (isParkingMode) {
+    const content = (
       <ParkingPanelScrollView contentContainerStyle={styles.content}>
         {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
             <View style={[styles.row, styles.parkingHeader]}>
@@ -449,6 +443,7 @@ export default function ParkingAssistant({
                 <Text style={styles.cancelButtonText}>×</Text>
               </Pressable>
             </View>
+            {(!renderParkingPanel || (!selectedParkingSign && !selectedParkingLocation && !isPickingParkingLocation)) && (
             <View style={styles.signLegend}>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, styles.noParkingDot]} />
@@ -463,6 +458,7 @@ export default function ParkingAssistant({
                 <Text style={styles.legendText}>Other</Text>
               </View>
             </View>
+            )}
             {isPickingParkingLocation ? (
               <View style={styles.mapPickingHeader}>
                 <Text style={[styles.mutedText, styles.mapPickingHint]}>
@@ -560,9 +556,8 @@ export default function ParkingAssistant({
                     <Text style={styles.signRulesHeading}>
                       Sign rules · {selectedParkingSign.signs.length}
                     </Text>
-                    <ScrollView
-                      nestedScrollEnabled
-                      showsVerticalScrollIndicator
+                    <RulesList
+                      {...(Platform.OS !== 'web' && { nestedScrollEnabled: true, showsVerticalScrollIndicator: true })}
                       style={styles.signRulesScroll}
                     >
                       {selectedParkingSign.signs.map((sign, index) => (
@@ -573,7 +568,7 @@ export default function ParkingAssistant({
                           </Text>
                         </View>
                       ))}
-                    </ScrollView>
+                    </RulesList>
                   </View>
                 ) : null}
               </View>
@@ -600,7 +595,7 @@ export default function ParkingAssistant({
                 <Text style={styles.currentLocationArrow}>›</Text>
               </Pressable>
             ) : null}
-            {!selectedParkingSign && (selectedParkingLocation ? (
+            {!selectedParkingSign && (!renderParkingPanel || !isPickingParkingLocation) && (selectedParkingLocation ? (
               <View style={styles.manualParkingChoice}>
                 <View style={styles.selectedLocationSummary}>
                   <View style={styles.selectedLocationIcon}>
@@ -675,8 +670,16 @@ export default function ParkingAssistant({
             ))}
             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
       </ParkingPanelScrollView>
-    </View>
-  ) : (
+    );
+    if (renderParkingPanel) return renderParkingPanel(content);
+    return (
+      <View onLayout={measureParkingPanel} style={[styles.panel, { bottom: insets.bottom + 12 }]}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
     <View pointerEvents="box-none" style={[styles.collapsedPanel, controlClearance, { bottom: insets.bottom + 12 }]}>
       {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
       <View pointerEvents="box-none" style={styles.collapsedContent}>
@@ -814,7 +817,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   content: {
-    padding: 14,
+    padding: Platform.OS === 'web' ? 16 : 14,
     gap: 10,
   },
   noteField: {
@@ -1049,7 +1052,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   signRulesScroll: {
-    maxHeight: 150,
+    maxHeight: Platform.OS === 'web' ? undefined : 150,
   },
   signRulesHeading: {
     color: '#6b7280',

@@ -111,7 +111,14 @@ export default function HomeScreen() {
         onPickingParkingLocationChange={setIsPickingParkingLocation}
         selectedParkingLocation={selectedParkingLocation}
         onSelectedParkingLocationChange={setSelectedParkingLocation}
-        onParkingModeChange={setIsParkingMode}
+        onParkingModeChange={active => {
+          setIsParkingMode(active);
+          if (!active) {
+            setSelectedParkingSign(null);
+            setIsPickingParkingLocation(false);
+            setSelectedParkingLocation(null);
+          }
+        }}
         onParkedCarsChange={setParkedCars}
         onParkingSpotCleared={removeParkedCar}
         isCachedParking={isCachedParking}

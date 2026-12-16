@@ -37,6 +37,28 @@
   }
 }
 
+/* Size to the current step. Only exceptionally long reports or rule lists overflow. */
+.parking-panel {
+  bottom: auto;
+  width: 420px;
+  height: auto;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.parking-panel .map-panel-content {
+  height: auto;
+}
+
+@media (max-width: 680px) {
+  .parking-panel {
+    inset: auto auto calc(12px + env(safe-area-inset-bottom, 0px)) 8px;
+    width: calc(100% - 88px) !important;
+    max-height: calc(100dvh - 154px - env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .map-panel {
     transform: translate(0, 0);

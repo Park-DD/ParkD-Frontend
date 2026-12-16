@@ -2,7 +2,7 @@ import { controlGap, controlInset, controlSize, controlStyle } from '../lib/mapC
 import { useAuth, useUser } from '@clerk/expo';
 import { SignIn } from '@clerk/expo/web';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import LocationMap from '../components/LocationMap';
 import ParkingAssistant from '../components/ParkingAssistant';
 import useMapViewport from '../hooks/useMapViewport';
@@ -27,32 +27,40 @@ export default function HomeScreen() {
   const [selectedParkingLocation, setSelectedParkingLocation] = useState(null);
   const { parkedCars, isCachedParking, setParkedCars, focusedParkedCar, selectParkedCar, removeParkedCar } = useParkedCars(userId);
   const [parkingStateVersion, setParkingStateVersion] = useState(0);
-  const [isParkingMode, setIsParkingMode] = useState(false);
+  const parkingPanelRef = useRef(null);
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
   const [panel, setPanelContent] = useState(null);
   const [closing, setClosing] = useState(false);
+  const isParkingMode = panel === 'parking';
+  const showPanel = useCallback(next => {
+    if (next !== 'parking') {
+      setSelectedParkingSign(null);
+      setSelectedParkingLocation(null);
+      setIsPickingParkingLocation(false);
+    }
+    setClosing(false);
+    setPanelContent(next);
+  }, []);
   const setPanel = next => {
     if (!next && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       setClosing(true);
       return;
     }
-    setClosing(false);
-    setPanelContent(next);
+    showPanel(next);
   };
 
   // Keep the outgoing page mounted. Reopening cancels the pending dismissal.
   useEffect(() => {
     if (!closing) return;
     const timeout = window.setTimeout(() => {
-      setPanelContent(null);
-      setClosing(false);
+      showPanel(null);
     }, 420);
     return () => window.clearTimeout(timeout);
-  }, [closing]);
+  }, [closing, showPanel]);
 
   const showingCars = panel === 'cars';
   const isCarsOpen = showingCars && !closing;
-  const isAccountOpen = Boolean(panel && !showingCars && !closing);
+  const isAccountOpen = Boolean(panel && !isParkingMode && !showingCars && !closing);
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -100,9 +108,26 @@ export default function HomeScreen() {
     );
   }
 
+  const parkingStep = selectedParkingSign?.id || (selectedParkingLocation
+    ? 'pin' : isPickingParkingLocation ? 'pick' : 'options');
+  function renderPanel(content, label, step) {
+    return (
+      <aside
+        ref={isParkingMode ? parkingPanelRef : undefined}
+        className={isParkingMode ? 'map-panel parking-panel' : 'map-panel'}
+        data-closing={closing}
+        inert={closing}
+        aria-label={label}
+      >
+        <div key={step} className="map-panel-content">{content}</div>
+      </aside>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <LocationMap
+        parkingPanelRef={parkingPanelRef}
         isParkingMode={isParkingMode}
         parkingOrigin={parkingOrigin}
         isPickingParkingLocation={isPickingParkingLocation}
@@ -135,7 +160,8 @@ export default function HomeScreen() {
         onPickingParkingLocationChange={setIsPickingParkingLocation}
         selectedParkingLocation={selectedParkingLocation}
         onSelectedParkingLocationChange={setSelectedParkingLocation}
-        onParkingModeChange={setIsParkingMode}
+        onParkingModeChange={active => setPanel(active ? 'parking' : null)}
+        renderParkingPanel={content => renderPanel(content, 'Parking', parkingStep)}
         onParkedCarsChange={setParkedCars}
         onParkingSpotCleared={removeParkedCar}
         isCachedParking={isCachedParking}
@@ -146,8 +172,6 @@ export default function HomeScreen() {
         focusedParkedCar={focusedParkedCar}
         carsPanelOpen={isCarsOpen}
         onOpenProfile={() => {
-          setIsParkingMode(false);
-          setSelectedParkingSign(null);
           setPanel(isCarsOpen ? null : 'cars');
         }}
         selectedParkingSign={selectedParkingSign}
@@ -157,8 +181,6 @@ export default function HomeScreen() {
         accessibilityState={{ expanded: isAccountOpen }}
         accessibilityRole="button"
         onPress={() => {
-          setIsParkingMode(false);
-          setSelectedParkingSign(null);
           setPanel(isAccountOpen ? null : 'profile');
         }}
         style={styles.profileButton}
@@ -170,8 +192,6 @@ export default function HomeScreen() {
         accessibilityState={{ expanded: isCarsOpen }}
         accessibilityRole="button"
         onPress={() => {
-          setIsParkingMode(false);
-          setSelectedParkingSign(null);
           setPanel(isCarsOpen ? null : 'cars');
         }}
         style={styles.carsButton}
@@ -180,28 +200,19 @@ export default function HomeScreen() {
       </Pressable>
       {panel === 'admin' && user?.publicMetadata?.role === 'admin' ? (
         <AdminWorkspace getToken={getToken} onClose={() => setPanelContent(null)} />
-      ) : panel && (
-        <aside
-          className="map-panel"
-          data-closing={closing}
-          inert={closing}
-          aria-label={showingCars ? 'Cars' : 'Account'}
-        >
-          <div key={panel} className="map-panel-content">
-            {showingCars ? (
-              <ProfileScreen
-                addWhenEmpty
-                userId={userId}
-                getToken={getToken}
-                onBack={() => setPanel(null)}
-                onCarDeleted={handleCarDeleted}
-                onCarSaved={handleCarSaved}
-              />
-            ) : (
-              <AccountScreen inline page={panel} setPage={setPanel} user={user} />
-            )}
-          </div>
-        </aside>
+      ) : panel && !isParkingMode && renderPanel(
+        showingCars ? (
+          <ProfileScreen
+            addWhenEmpty
+            userId={userId}
+            getToken={getToken}
+            onBack={() => setPanel(null)}
+            onCarDeleted={handleCarDeleted}
+            onCarSaved={handleCarSaved}
+          />
+        ) : (
+          <AccountScreen inline page={panel} setPage={setPanel} user={user} />
+        ), showingCars ? 'Cars' : 'Account', panel
       )}
     </View>
   );

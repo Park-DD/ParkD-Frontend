@@ -21,6 +21,7 @@ const configurationError = !accessToken
 
 export default function LocationMap({
   isParkingMode,
+  parkingPanelRef,
   parkingOrigin,
   parkedCars = [],
   focusedParkedCar,
@@ -218,6 +219,29 @@ export default function LocationMap({
       marker.setLngLat(coordinates).addTo(map);
     }
   }, [focusedParkedCar?.id, isMapLoaded, isParkingMode, onParkedCarSelect, parkedCars]);
+
+  // Offset the camera, never the fixed controls, as the parking card resizes.
+  useEffect(() => {
+    const map = mapRef.current;
+    const card = parkingPanelRef.current;
+    if (!isMapLoaded || !isParkingMode || !map || !card) return;
+    const update = () => {
+      const sheet = window.matchMedia('(max-width: 680px)').matches;
+      const left = sheet ? 0 : card.offsetLeft + card.offsetWidth;
+      const bottom = sheet ? Math.max(0, window.innerHeight - card.offsetTop) : 0;
+      const current = map.getPadding();
+      if (current.left !== left || current.bottom !== bottom) map.setPadding({ left, bottom });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(card);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      if (mapRef.current === map) map.setPadding({ left: 0, bottom: 0 });
+    };
+  }, [isMapLoaded, isParkingMode, parkingPanelRef]);
 
   const focusOnParkingLocation = useCallback(() => {
     const center = parkingOrigin || location;
