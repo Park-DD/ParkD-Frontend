@@ -365,6 +365,7 @@ test('web map panels reverse dismissal and keep parking details through the exit
     '../components/ParkingAssistant': 'ParkingAssistant',
     '../components/LocationMap': 'LocationMap',
     '../components/ProfilePhoto': 'ProfilePhoto',
+    '../components/ParkingLoader': 'ParkingLoader',
     './AccountScreen': 'AccountScreen',
     './AdminWorkspace.web': 'AdminWorkspace',
     './ProfileScreen': 'ProfileScreen',
@@ -393,6 +394,22 @@ test('web map panels reverse dismissal and keep parking details through the exit
   }
 
   const assistant = () => render().find(node => node.type === 'ParkingAssistant').props;
+  const loader = () => render().find(node => node.type === 'ParkingLoader');
+  assistant().onOpenProfile();
+  assert.equal(loader().props.compact, true);
+  assert.equal(panel().props.inert, true);
+  render().find(node => node.type === 'ProfileScreen').props.onReady();
+  assert.equal(loader(), undefined);
+  assert.equal(panel().props.inert, false);
+  assistant().onOpenProfile();
+  render();
+  dismiss();
+  assistant().onOpenProfile();
+  assert.equal(loader().props.label, 'Loading cars');
+  assistant().onOpenProfile();
+  assert.equal(loader(), undefined);
+  dismiss();
+  assert.equal(panel(), undefined);
   assistant().onParkingModeChange(true);
   const parking = () => assistant().renderParkingPanel('content');
   assert.equal(parking().props.className, 'map-panel parking-panel');
