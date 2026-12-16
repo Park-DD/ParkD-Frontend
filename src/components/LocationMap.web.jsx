@@ -22,7 +22,6 @@ const configurationError = !accessToken
 export default function LocationMap({
   isParkingMode,
   parkingOrigin,
-  parkingPanelHeight,
   parkedCars = [],
   focusedParkedCar,
   isPickingParkingLocation,
@@ -55,10 +54,6 @@ export default function LocationMap({
     counted.current = true;
     operationsRequest(getToken, 'map-load', 'POST').catch(() => {});
   }, [isMapLoaded, getToken]);
-  const panelOffset = parkingPanelHeight > 0
-    ? `${parkingPanelHeight + 20}px`
-    : '12px';
-
   useEffect(() => {
     onLocationChange?.(location);
   }, [location, onLocationChange]);
@@ -513,7 +508,7 @@ export default function LocationMap({
       <div
         style={{
           ...styles.zoomControls,
-          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset} + ${controlSize + controlGap}px)`,
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + 12px + ${controlSize + controlGap}px)`,
         }}
       >
         <button
@@ -549,7 +544,7 @@ export default function LocationMap({
           position: 'fixed',
           right: controlInset,
           opacity: (isParkingMode ? parkingOrigin || location : location) ? 1 : 0.55,
-          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${panelOffset})`,
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + 12px)`,
         }}
       >
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2">

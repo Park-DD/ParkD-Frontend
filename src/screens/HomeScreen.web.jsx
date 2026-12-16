@@ -22,7 +22,6 @@ export default function HomeScreen() {
   const { viewport: mapViewport, isLoaded: isMapViewportLoaded, updateViewport } = useMapViewport();
   const [location, setLocation] = useState(null);
   const [parkingOrigin, setParkingOrigin] = useState(null);
-  const [parkingPanelHeight, setParkingPanelHeight] = useState(0);
   const [parkingSearchCenter, setParkingSearchCenter] = useState(null);
   const [isPickingParkingLocation, setIsPickingParkingLocation] = useState(false);
   const [selectedParkingLocation, setSelectedParkingLocation] = useState(null);
@@ -105,7 +104,6 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <LocationMap
         isParkingMode={isParkingMode}
-        parkingPanelHeight={parkingPanelHeight}
         parkingOrigin={parkingOrigin}
         isPickingParkingLocation={isPickingParkingLocation}
         pickedParkingLocation={selectedParkingSign ? null : selectedParkingLocation}
@@ -132,7 +130,6 @@ export default function HomeScreen() {
         isParkingMode={isParkingMode}
         location={location}
         onParkingOriginChange={setParkingOrigin}
-        onParkingPanelHeightChange={setParkingPanelHeight}
         onParkingSearchCenterChange={updateParkingSearchCenter}
         isPickingParkingLocation={isPickingParkingLocation}
         onPickingParkingLocationChange={setIsPickingParkingLocation}

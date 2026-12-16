@@ -74,7 +74,7 @@ export default function ParkingAssistant({
   isCachedParking,
 }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const [parkingState, setParkingState] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [loadAttempts, setLoadAttempts] = useState(0);
@@ -374,7 +374,10 @@ export default function ParkingAssistant({
     }
   };
 
-  const measureParkingPanel = event => onParkingPanelHeightChange(event.nativeEvent.layout.height);
+  const controlClearance = Platform.OS === 'web' && width < 640 ? { right: 80 } : null;
+  const measureParkingPanel = onParkingPanelHeightChange
+    ? event => onParkingPanelHeightChange(event.nativeEvent.layout.height)
+    : undefined;
 
   if (!parkingState && !loadError && !parkedCars.length) {
     return (
@@ -390,7 +393,7 @@ export default function ParkingAssistant({
         entering={reduceMotion ? undefined : finderEnter}
         exiting={reduceMotion ? undefined : finderExit}
         onLayout={measureParkingPanel}
-        style={[styles.panel, {
+        style={[styles.panel, controlClearance, {
           maxHeight: Math.min(height * 0.45, height - keyboardHeight - insets.top - 24),
           bottom: Math.max(insets.bottom, keyboardHeight) + 12,
         }]}
@@ -674,7 +677,7 @@ export default function ParkingAssistant({
       </ParkingPanelScrollView>
     </View>
   ) : (
-    <View pointerEvents="box-none" style={[styles.collapsedPanel, { bottom: insets.bottom + 12 }]}>
+    <View pointerEvents="box-none" style={[styles.collapsedPanel, controlClearance, { bottom: insets.bottom + 12 }]}>
       {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
       <View pointerEvents="box-none" style={styles.collapsedContent}>
         {parkingNotice ? (
