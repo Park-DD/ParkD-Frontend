@@ -120,7 +120,14 @@ export default function HomeScreen() {
         inert={closing}
         aria-label={label}
       >
-        <div key={step} className="map-panel-content">{content}</div>
+        {showingCars ? (
+          <>
+            <div className="map-panel-content profile-sizing" inert aria-hidden="true">
+              <AccountScreen inline page="profile" setPage={setPanel} user={user} />
+            </div>
+            <div className="map-panel-content cars-content">{content}</div>
+          </>
+        ) : <div key={step} className="map-panel-content">{content}</div>}
       </aside>
     );
   }

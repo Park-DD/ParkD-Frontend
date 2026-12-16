@@ -403,7 +403,12 @@ test('web map panels reverse dismissal and keep parking details through the exit
   const assistant = () => render().find(node => node.type === 'ParkingAssistant').props;
   assistant().onOpenProfile();
   assert.equal(panel().props.inert, false);
-  assert.ok(flatten(panel()).some(node => node.type === 'ProfileScreen'));
+  const sizing = flatten(panel()).find(node => node.props.className === 'map-panel-content profile-sizing');
+  assert.equal(sizing.props.inert, true);
+  assert.equal(sizing.props.children.type, 'AccountScreen');
+  assert.equal(sizing.props.children.props.page, 'profile');
+  const cars = flatten(panel()).find(node => node.props.className === 'map-panel-content cars-content');
+  assert.equal(cars.props.children.type, 'ProfileScreen');
   assistant().onParkingModeChange(true);
   const parking = () => assistant().renderParkingPanel('content');
   assert.equal(parking().props.className, 'map-panel parking-panel');

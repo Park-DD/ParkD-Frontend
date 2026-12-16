@@ -26,19 +26,18 @@
   max-height: inherit;
 }
 
-/* Profile and Cars share one frame through loading, viewing and editing. */
-.account-panel {
-  width: 480px;
-  height: 680px;
-  resize: none;
+/* Let Profile set the frame even when Cars opens first. */
+.profile-sizing {
+  visibility: hidden;
+}
+
+.cars-content {
+  position: absolute;
+  inset: 0;
   background: white;
 }
 
-.account-panel .map-panel-content {
-  height: 100%;
-}
-
-.account-panel .map-panel-content > * {
+.account-panel .cars-content > * {
   flex: 1 1 0;
   background-color: white;
 }
@@ -98,7 +97,7 @@
     transition: transform 400ms cubic-bezier(.42,0,.58,1);
   }
 
-  .map-panel-content > *,
+  .map-panel-content:not(.profile-sizing) > *,
   #car-delete-confirmation {
     animation: page-enter 380ms cubic-bezier(.24,.64,.28,1) both;
   }
