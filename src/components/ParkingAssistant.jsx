@@ -109,7 +109,9 @@ export default function ParkingAssistant({
   const getTokenRef = useRef(getToken);
   const cars = useMemo(() => parkingState?.cars ?? [], [parkingState?.cars]);
   const needsCar = Boolean(parkingState && !cars.length);
-  const maxPickerHeight = Math.min(240, height * 0.36);
+  const maxPickerHeight = Platform.OS === 'web'
+    ? Math.max(64, height - insets.bottom - 104)
+    : Math.min(240, height * 0.36);
   const carListHeight = Math.max(1, cars.length) * carOptionHeight
     + Math.max(0, cars.length - 1) * carOptionGap
     + carPickerPadding * 2;
@@ -391,7 +393,9 @@ export default function ParkingAssistant({
         exiting={reduceMotion ? undefined : finderExit}
         onLayout={measureParkingPanel}
         style={[styles.panel, controlClearance, {
-          maxHeight: Math.min(height * 0.45, height - keyboardHeight - insets.top - 24),
+          maxHeight: Platform.OS === 'web'
+            ? height - insets.top - insets.bottom - 24
+            : Math.min(height * 0.45, height - keyboardHeight - insets.top - 24),
           bottom: Math.max(insets.bottom, keyboardHeight) + 12,
         }]}
       >

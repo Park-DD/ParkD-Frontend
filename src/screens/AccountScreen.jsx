@@ -65,7 +65,7 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
       ) : admin && page === 'admin' ? (
         <AdminImports key={user.id} onBack={back} />
       ) : page === 'settings' ? (
-        <AccountSettings user={user} onBack={back} onClose={close} />
+        <AccountSettings inline={inline} user={user} onBack={back} onClose={close} />
       ) : (
         <View style={[styles.screen, { paddingTop: insets.top }]}>
           <View style={[styles.width, styles.header]}>
@@ -74,34 +74,36 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
               <Text style={styles.cross}>×</Text>
             </Pressable>
           </View>
-          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.width, { paddingBottom: insets.bottom + 28 }]}>
-            <View style={styles.identity}>
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.width, { paddingBottom: insets.bottom + (inline ? 14 : 28) }]}>
+            <View style={[styles.identity, inline && styles.webIdentity]}>
               <View style={styles.ring}><ProfilePhoto user={user} size={inline ? 128 : 104} /></View>
-              {page === 'name' ? <EditName user={user} onDone={back} /> : (
-                <>
-                  <Text style={styles.name}>{user?.fullName || user?.username || email?.emailAddress || 'ParkD member'}</Text>
-                  <Pressable accessibilityRole="button" disabled={!user} onPress={() => setPage('name')}
-                    style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-                    <Text style={styles.editText}>Edit name</Text>
-                  </Pressable>
-                </>
-              )}
+              <View style={inline ? styles.webSummary : styles.summary}>
+                {page === 'name' ? <EditName user={user} onDone={back} /> : (
+                  <>
+                    <Text style={styles.name}>{user?.fullName || user?.username || email?.emailAddress || 'ParkD member'}</Text>
+                    <Pressable accessibilityRole="button" disabled={!user} onPress={() => setPage('name')}
+                      style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+                      <Text style={styles.editText}>Edit name</Text>
+                    </Pressable>
+                  </>
+                )}
+              </View>
             </View>
             {details.length > 0 && (
               <>
-                <Text accessibilityRole="header" style={styles.section}>Account details</Text>
+                <Text accessibilityRole="header" style={[styles.section, inline && { marginTop: 12 }]}>Account details</Text>
                 <View style={styles.card}>
                   {details.map(([label, value], index) => (
-                    <View key={label} style={[styles.field, index > 0 && styles.divider]}>
+                    <View key={label} style={[styles.field, inline && styles.webField, index > 0 && styles.divider]}>
                       <Text style={styles.label}>{label}</Text>
-                      <Text selectable style={styles.value}>{value}</Text>
+                      <Text selectable style={[styles.value, inline && styles.webValue]}>{value}</Text>
                     </View>
                   ))}
                 </View>
               </>
             )}
             <Pressable accessibilityRole="button" disabled={!user} onPress={() => setPage('settings')}
-              style={({ pressed }) => [styles.card, styles.row, { marginTop: 20 }, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.card, styles.row, inline ? styles.webRow : { marginTop: 20 }, pressed && styles.pressed]}>
               <View style={styles.rowBody}>
                 <Text style={styles.value}>Account settings</Text>
                 <Text style={styles.label}>Photo, email, security and sign out</Text>
@@ -110,7 +112,7 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
             </Pressable>
             {admin && (
               <Pressable accessibilityRole="button" onPress={() => setPage('admin')}
-                style={({ pressed }) => [styles.card, styles.row, { marginTop: 14 }, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.card, styles.row, inline ? styles.webRow : { marginTop: 14 }, pressed && styles.pressed]}>
                 <View style={styles.rowBody}>
                   <Text style={styles.value}>Admin dashboard</Text>
                   <Text style={styles.label}>{inline ? 'Reports, signs, imports and users' : 'Import parking signs from a CSV'}</Text>
@@ -144,6 +146,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 21, fontWeight: '700', color: '#101c33' },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   cross: { fontSize: 26, color: '#475569' },
+  summary: { width: '100%', alignItems: 'center', gap: 12 },
+  webIdentity: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingTop: 0 },
+  webSummary: { flexGrow: 1, flexBasis: 145, minWidth: 0, gap: 8, alignItems: 'center' },
+  webField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
+  webValue: { flexShrink: 1, textAlign: 'right', fontSize: 14 },
+  webRow: { marginTop: 10, paddingVertical: 10 },
   identity: { alignItems: 'center', paddingTop: 10, gap: 12 },
   ring: { padding: 4, backgroundColor: '#fff', borderRadius: 60, elevation: 2, shadowColor: '#183662', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   name: { fontSize: 26, fontWeight: '700', color: '#101c33', textAlign: 'center' },

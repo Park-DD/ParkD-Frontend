@@ -2,8 +2,8 @@
   position: fixed;
   --panel-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   inset: auto auto var(--panel-bottom) 12px;
-  height: min(680px, calc(100dvh - var(--panel-bottom) - 12px));
-  width: 380px;
+  max-height: calc(100dvh - var(--panel-bottom) - 12px);
+  width: 440px;
   min-width: 320px;
   max-width: min(560px, 55vw);
   resize: horizontal;
@@ -16,7 +16,14 @@
 .map-panel-content {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  max-height: inherit;
+}
+
+/* Use each screen's intrinsic height, then let its list shrink at the viewport edge. */
+.map-panel .map-panel-content > * {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: inherit;
 }
 
 /* Leave the bottom toggle reachable when the panel overlaps the map controls. */
@@ -33,7 +40,7 @@
     width: calc(100% - 88px) !important;
     min-width: 0;
     max-width: none;
-    height: clamp(40dvh, calc(100dvh - 222px - env(safe-area-inset-bottom, 0px)), 76dvh);
+    max-height: calc(100dvh - var(--panel-bottom) - 12px);
     resize: none;
     border-radius: 20px;
   }
@@ -43,14 +50,12 @@
 .parking-panel {
   --panel-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: 420px;
-  height: auto;
-  max-height: calc(100dvh - var(--panel-bottom) - 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .parking-panel .map-panel-content {
-  height: auto;
+  max-height: none;
 }
 
 @media (max-width: 680px) {

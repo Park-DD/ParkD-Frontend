@@ -16,7 +16,7 @@ function Action({ label, onPress, disabled, danger, primary, disclosure }) {
   );
 }
 
-export default function AccountSettings({ user, onBack, onClose }) {
+export default function AccountSettings({ inline = false, user, onBack, onClose }) {
   const insets = useSafeAreaInsets();
   const { signOut } = useAuth();
   const updatePassword = useReverification(params => user.updatePassword(params));
@@ -140,6 +140,9 @@ export default function AccountSettings({ user, onBack, onClose }) {
     return 'Password saved.';
   }
 
+  const editingContact = ['email', 'phone', 'username'].includes(panel);
+  const editingSecurity = editingContact || panel === 'password';
+  const focusSection = inline && (editingSecurity || panel === 'delete');
   if (!user) return <ParkingLoader label="Loading account settings" />;
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -150,8 +153,8 @@ export default function AccountSettings({ user, onBack, onClose }) {
         <Text accessibilityRole="header" style={styles.title}>Account settings</Text>
       </View>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.width, styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.group}>
+        contentContainerStyle={[styles.width, styles.content, { paddingBottom: insets.bottom + (inline ? 8 : 24) }]}>
+        {!focusSection && <View style={[styles.group, inline && styles.webGroup]}>
           <View style={styles.summary}>
             <ProfilePhoto user={user} size={64} />
             <View style={styles.identity}>
@@ -171,16 +174,16 @@ export default function AccountSettings({ user, onBack, onClose }) {
             </View>
           )}
           {feedback('photo')}
-        </View>
-        <View style={styles.group}>
+        </View>}
+        {(!inline || panel !== 'delete') && <View style={[styles.group, inline && styles.webGroup]}>
           <Text accessibilityRole="header" style={styles.caption}>Sign-in and security</Text>
-          {user.externalAccounts?.map(account => (
+          {!focusSection && user.externalAccounts?.map(account => (
             <View key={account.id} style={styles.provider}>
               <Text style={[styles.rowTitle, styles.providerName]}>{account.provider.replace(/^oauth_/, '').replaceAll('_', ' ')}</Text>
               <Text style={styles.detail}>Connected</Text>
             </View>
           ))}
-          {['email', 'phone', 'username'].includes(panel) ? (
+          {editingContact ? (
             <>
               {candidate ? (
                 <>
@@ -217,7 +220,7 @@ export default function AccountSettings({ user, onBack, onClose }) {
               )}
               <Action label="Cancel" disabled={busy} onPress={() => open(null)} />
             </>
-          ) : (
+          ) : !focusSection && (
             <>
               <Action disclosure label={user.primaryEmailAddress ? 'Change email' : 'Add email'} disabled={busy} onPress={() => open('email')} />
               {user.primaryPhoneNumber && <Action disclosure label="Change phone number" disabled={busy} onPress={() => open('phone')} />}
@@ -240,19 +243,19 @@ export default function AccountSettings({ user, onBack, onClose }) {
                 onPress={() => run('security', savePassword)} />
               <Action label="Cancel" disabled={busy} onPress={() => open(null)} />
             </>
-          ) : (
+          ) : !focusSection && (
             <Action disclosure label={user.passwordEnabled ? 'Change password' : 'Set password'} disabled={busy}
               onPress={() => open('password')} />
           )}
           {feedback('security')}
-        </View>
-        <View style={styles.group}>
+        </View>}
+        {!focusSection && <View style={[styles.group, inline && styles.webGroup]}>
           <Action disclosure label="Sign out" disabled={busy} onPress={() => run('session', async () => {
             await signOut();
             onClose();
           })} />
           {feedback('session')}
-        </View>
+        </View>}
         {panel === 'delete' ? (
           <View style={styles.confirmation}>
             <Text style={styles.heading}>Delete your account?</Text>
@@ -265,7 +268,7 @@ export default function AccountSettings({ user, onBack, onClose }) {
               })} />
             {feedback('delete')}
           </View>
-        ) : (
+        ) : !focusSection && (
           <View>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: panel === 'more' }}
               disabled={busy} onPress={() => open(panel === 'more' ? null : 'more')} style={styles.more}>
@@ -290,6 +293,7 @@ const styles = StyleSheet.create({
   arrow: { fontSize: 32, lineHeight: 36, color: '#334155' },
   title: { flex: 1, fontSize: 20, fontWeight: '700', color: '#101c33' },
   content: { paddingTop: 4 },
+  webGroup: { paddingVertical: 8, gap: 4 },
   group: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#dce3ed', paddingVertical: 16, gap: 8 },
   options: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', backgroundColor: '#f5f7fb', borderRadius: 14 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12 },
