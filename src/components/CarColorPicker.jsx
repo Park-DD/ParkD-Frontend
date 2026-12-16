@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { carColors, carColorName, carPaint } from '../lib/carColors';
 
 export function CarColorPicker({ value, onChange, disabled }) {
@@ -24,7 +24,7 @@ export function CarColorPicker({ value, onChange, disabled }) {
 const styles = StyleSheet.create({
   label: { color: '#1e293b', fontWeight: '600', fontSize: 15 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap' },
-  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  target: { width: Platform.OS === 'web' ? 36 : 44, height: Platform.OS === 'web' ? 36 : 44, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: '#0f172a33', alignItems: 'center', justifyContent: 'center' },
   check: { fontSize: 19, fontWeight: '700' },
 });

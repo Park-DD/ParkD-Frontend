@@ -349,13 +349,17 @@ export default function ProfileScreen({ addWhenEmpty, userId, getToken, onBack, 
                   </View>
                 );
               })}
-              <Pressable accessibilityRole="button" onPress={beginAdd} style={styles.addButton}>
-                <Text style={styles.addText}>＋ Add car</Text>
-              </Pressable>
-              {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
             </>
           ) : null}
       </ScrollView>
+      {parkingState && (
+        <View style={styles.carActions}>
+          <Pressable accessibilityRole="button" onPress={beginAdd} style={styles.addButton}>
+            <Text style={styles.addText}>＋ Add car</Text>
+          </Pressable>
+          {actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text> : null}
+        </View>
+      )}
       <Modal
         animationType="fade"
         onRequestClose={() => {
@@ -451,10 +455,11 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 30,
   },
+  carActions: { gap: 6, paddingTop: 6 },
   content: {
     paddingTop: 8,
-    paddingBottom: 24,
-    gap: 12,
+    paddingBottom: Platform.OS === 'web' ? 8 : 16,
+    gap: Platform.OS === 'web' ? 8 : 12,
   },
   carCard: {
     minHeight: 66,
@@ -678,8 +683,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#e2e8f0',
   },
   formSection: {
-    gap: 14,
-    padding: 16,
+    gap: Platform.OS === 'web' ? 8 : 14,
+    padding: Platform.OS === 'web' ? 12 : 16,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 18,
@@ -706,7 +711,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   input: {
-    minHeight: 48,
+    minHeight: Platform.OS === 'web' ? 40 : 48,
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: '#d1d5db',

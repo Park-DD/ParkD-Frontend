@@ -149,7 +149,11 @@ test('notifies the parking picker only after a new car is saved', async () => {
     return Profile({ onCarSaved: () => { saveNotifications += 1; } });
   };
 
-  press(render(), '＋ Add car');
+  const list = flatten(render()).find(node => node.type === 'ScrollView');
+  assert.ok(list);
+  assert.ok(!flatten(list).some(node => node.props.children === '\uFF0B Add car'),
+    'Add car must stay reachable outside the scrolling vehicle list');
+  press(render(), '\uFF0B Add car');
   const emptyForm = flatten(render());
   assert.deepEqual(emptyForm.filter(node => node.type === 'TextInput').map(node => node.props.accessibilityLabel), [
     'Car nickname, required', 'Car make', 'Car model',
@@ -241,9 +245,9 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
     updatePassword: async data => actions.push(data),
     delete: async () => actions.push('delete'),
   };
-  function render() {
+  function render(inline = false) {
     cursor = 0;
-    return flatten(Settings({ user, onClose: () => actions.push('close') }));
+    return flatten(Settings({ inline, user, onClose: () => actions.push('close') }));
   }
   async function tap(label) {
     const action = render().find(node => node.props.label === label);
@@ -270,6 +274,11 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
   user.update = async fields => actions.push(fields);
   const type = (label, value) => render().find(node => node.props.accessibilityLabel === label).props.onChangeText(value);
   await tap('Change email');
+  const webActions = render(true).map(node => node.props.label).filter(Boolean);
+  assert.ok(webActions.includes('Send code'));
+  assert.ok(webActions.includes('Cancel'));
+  assert.ok(!webActions.includes('Sign out'));
+  assert.ok(!webActions.includes('Change password'));
   type('New email', 'OLD@example.com');
   await tap('Send code');
   assert.deepEqual(actions, []);
