@@ -22,5 +22,9 @@ export function describeRule(rule) {
     : rule.days.length === 7 ? 'Daily' : weekdays;
   const hours = startMinutes === 0 && endMinutes === 1440 ? 'all day' :
     time(startMinutes) + '–' + time(endMinutes) + (endMinutes < startMinutes ? ' next day' : '');
-  return [type.replaceAll('_', ' '), when + ' ' + hours, timezone].join(' · ');
+  const arrow = { LEFT:'Left arrow', RIGHT:'Right arrow', DOUBLE:'Both arrows' }[rule.arrow];
+  const limit = rule.limitMinutes && (rule.limitMinutes % 60 === 0
+    ? (rule.limitMinutes / 60) + ' hr limit' : rule.limitMinutes + ' min limit');
+  const label = type === 'metered_parking' ? 'Pay to park' : type.replaceAll('_', ' ');
+  return [label, arrow, when + ' ' + hours, limit, timezone].filter(Boolean).join(' · ');
 }
