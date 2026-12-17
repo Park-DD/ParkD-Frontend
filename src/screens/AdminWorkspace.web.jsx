@@ -171,7 +171,7 @@ export default function AdminWorkspace({ getToken, onClose }) {
               <button key={action} onClick={() => confirm('users/' + row.id, 'PATCH',{ action }, action + ' ' + (row.email || row.id))}>
                 {({ promote: 'Make admin', demote: 'Remove admin', suspend: 'Suspend', restore: 'Restore' })[action]}</button>)}</div>}
           </> : page === 'history' ? <>
-            <div><h3>NYC · {number(row.count)} signs</h3><p>{date(row.createdAt)} · {row.actor}</p>
+            <div><h3>{number(row.count)} signs</h3><p>{date(row.createdAt)} · {row.actor}</p>
               <small>{row.rolledBackAt ? 'Rolled back ' + date(row.rolledBackAt) : 'Published'} · {row.id}</small></div>
             {!row.rolledBackAt && <button onClick={() => confirm('history/' + row.id + '/rollback','POST',{},'Roll back ' + number(row.count) + ' signs from ' + date(row.createdAt))}>Roll back</button>}
           </> : <div><h3>{row.action}</h3><p>{row.reason || row.target}</p><small>{date(row.createdAt)} · {row.actor} · {row.target}</small>

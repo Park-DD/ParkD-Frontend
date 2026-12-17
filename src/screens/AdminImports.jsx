@@ -69,12 +69,19 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
     setJob({ ...data, name: asset.name });
     setMapping({ ...data.profile, bounds: data.profile.bounds.join(', ') });
     setField(null);
-    setSaved(false);
+    setSaved(data.saved);
+    const { x, y, description, sign_code } = data.profile.columns;
+    if ((data.recognized || data.inferred) && x && y && (description || sign_code)) {
+      setBusy('Checking parking signs in ' + data.profile.city + '…');
+      await submit('/preview', data.id, data.profile);
+    }
   }
 
-  async function status() {
-    while (active.current === job.id) {
-      const result = await adminImportRequest(getToken, job.id);
+  // Preview and publication return 202. Poll the job instead of resubmitting a write
+  // when a status request fails.
+  async function status(id = job.id) {
+    while (active.current === id) {
+      const result = await adminImportRequest(getToken, id);
       if (['staging', 'publishing'].includes(result.state)) {
         await new Promise(resolve => setTimeout(resolve, 3000));
         continue;
@@ -86,16 +93,19 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
     }
   }
 
-  async function submit(action) {
+  // The first preview can run in the same event as the upload. In that case the server's
+  // profile already has numeric bounds and the editable form has not rendered yet.
+  async function submit(action, id = job.id, detected) {
     let body;
-    if (action === '/preview') {
+    if (detected) body = { profile: detected };
+    else if (action === '/preview') {
       const bounds = mapping.bounds.split(',').map(v => v.trim() ? Number(v) : NaN);
       body = { profile: { ...mapping, bounds } };
     }
     setConfirm(false);
-    await adminImportRequest(getToken, job.id, action, body);
+    await adminImportRequest(getToken, id, action, body);
     setPending(true);
-    await status();
+    await status(id);
   }
 
   function reset() {
@@ -136,15 +146,16 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
               <Text style={s.tag}>01   /   SOURCE FILE</Text>
               <Text style={s.heading}>Choose a parking sign dataset</Text>
               <Text style={s.muted}>UTF-8 CSV · Up to 512 MiB. ParkD detects the headers and suggests a mapping.</Text>
-              <Button title="Choose CSV" onPress={() => run('Opening CSV…', choose)} />
-              <Text style={s.muted}>Only the original NYC format can update the live map. Other datasets are preview only.</Text>
+              <Button title="Choose CSV" onPress={() => run('Analyzing CSV…', choose)} />
+              <Text style={s.muted}>Upload one US city at a time. Review the suggested city and accepted signs before publishing.</Text>
             </View>
           ) : pending ? <Button title="Check import status" onPress={() => run('Checking…', status)} />
           : !preview ? (
             <>
               <View style={s.card}>
-                <Text style={s.tag}>02   /   {job.recognized ? 'RECOGNIZED SOURCE' : job.saved ? 'SAVED MAPPING' : 'NEW SOURCE'}</Text>
+                <Text style={s.tag}>02   /   {job.recognized ? 'RECOGNIZED SOURCE' : job.saved ? 'SAVED MAPPING' : job.inferred ? 'SUGGESTED CITY' : 'NEW SOURCE'}</Text>
                 <Text style={s.heading}>{mapping.city || 'Source details'}</Text>
+                {!job.recognized && !job.inferred && !job.saved && <Text style={s.muted}>We couldn’t identify one city confidently. Check the source details and coordinate columns below.</Text>}
                 {Object.entries(metadata).map(([key, label]) => (
                   <View key={key}>
                     <Text style={s.muted}>{label}</Text>
@@ -160,7 +171,14 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
               </View>
               <View style={s.card}>
                 <Text style={s.heading}>Column mapping</Text>
-                <Text style={s.muted}>Choose distinct headers for both coordinates and at least one sign code or description. Changes to NYC are preview only.</Text>
+                <Text style={s.muted}>Choose distinct headers for both coordinates and at least one sign code or description. Use a stable dataset ID for repeat uploads.</Text>
+                {mapping.country === 'US' && mapping.dataset !== 'nfid-uabd' && <>
+                  <Text style={s.muted}>{mapping.parkingSignsOnly === false
+                    ? 'All sign types will be included. Use this only for a parking-only file.'
+                    : 'ParkD skips unrelated signs using parking keywords and sign codes.'}</Text>
+                  <Button subtle title={mapping.parkingSignsOnly === false ? 'Filter for parking signs' : 'Include all sign types'}
+                    onPress={() => { setMapping({ ...mapping, parkingSignsOnly: mapping.parkingSignsOnly === false }); setSaved(false); }} />
+                </>}
                 {job.fields.map(key => (
                   <View key={key}>
                     <Pressable accessibilityRole="button" style={s.row} onPress={() => setField(field === key ? null : key)}>
@@ -183,9 +201,14 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
             <>
               <View style={s.card}>
                 <Text style={s.tag}>{published ? 'IMPORT COMPLETE' : preview.live ? '03   /   REVIEW' : 'PREVIEW ONLY'}</Text>
-                <Text style={s.heading}>{mapping.city} · {mapping.dataset}</Text>
+                <Text style={s.heading}>{mapping.city}, {mapping.region}</Text>
+                <Text style={s.muted}>{mapping.dataset} · {mapping.timezone} · {mapping.crs.startsWith('+') ? 'Custom projection' : mapping.crs}</Text>
+                {!published && <Text style={s.muted}>{job.inferred && !job.saved ? 'Estimated from sample coordinates. Verify the city and locations.' : 'Check the locations and sample signs.'} Use Edit mapping to correct the source.</Text>}
+                <Text style={s.label}>Coordinates · {mapping.columns.x} / {mapping.columns.y}</Text>
+                <Text style={s.label}>Signs · {[mapping.columns.sign_code, mapping.columns.description].filter(Boolean).join(' / ')}</Text>
                 <Text style={s.title}>{preview.report.staged.toLocaleString()} {published ? 'imported' : 'accepted'}</Text>
                 <Text style={s.muted}>{preview.report.rows.toLocaleString()} rows read · {preview.report.codes} distinct codes</Text>
+                {mapping.parkingSignsOnly === false && <Text style={s.error}>All sign types included. Confirm this file contains only parking signs.</Text>}
                 {Object.entries(preview.report.excluded).map(([key, count]) =>
                   <Text key={key} style={s.label}>{key.replaceAll('_', ' ')} · {count}</Text>)}
               </View>
@@ -193,20 +216,20 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
                 <View key={row.source_row} style={s.card}>
                   <Text style={s.tag}>ROW {row.source_row}   /   {row.sign_code || 'NO CODE'}</Text>
                   <Text style={s.heading}>{row.description || 'No description'}</Text>
-                  <Text style={s.muted}>{[row.street, row.side, row.category].filter(Boolean).join(' · ')}</Text>
+                  <Text style={s.muted}>{[row.street, row.side, row.category !== 'UNKNOWN' && row.category].filter(Boolean).join(' · ')}</Text>
                   <Text selectable style={s.label}>{row.latitude}, {row.longitude}</Text>
                 </View>
               ))}
               {!published && <>
                 {preview.live && preview.report.staged > 0 ? confirm ? (
                   <View style={s.card}>
-                    <Text style={s.heading}>Update the live NYC database?</Text>
-                    <Text style={s.muted}>This inserts or updates all {preview.report.staged} accepted signs. Excluded rows are skipped.</Text>
-                    <Button title="Confirm NYC import" onPress={() => run('Importing signs…', () => submit('/approve'))} />
+                    <Text style={s.heading}>Publish {mapping.city} signs to the live map?</Text>
+                    <Text style={s.muted}>This inserts or updates all {preview.report.staged} accepted signs. Excluded rows are skipped. Existing signs missing from this file stay on the map.</Text>
+                    <Button title="Confirm publication" onPress={() => run('Importing signs…', () => submit('/approve'))} />
                     <Button subtle title="Cancel" onPress={() => setConfirm(false)} />
                   </View>
-                ) : <Button title="Approve import" onPress={() => setConfirm(true)} />
-                  : <Text style={s.muted}>No database changes. Publication requires accepted rows and the unchanged NYC mapping.</Text>}
+                ) : <Button title="Publish to live map" onPress={() => setConfirm(true)} />
+                  : <Text style={s.muted}>No changes made. Check excluded rows, US source details and column mapping. NYC’s original format requires its default mapping.</Text>}
                 {!job.recognized && preview.report.staged > 0 &&
                   <Button disabled={saved} title={saved ? 'Mapping saved' : 'Save mapping for these headers'}
                     onPress={() => run('Saving mapping…', async () => {
