@@ -1,3 +1,4 @@
+import { markerColor } from '../lib/parkingRules.mjs';
 import ParkingLoader from './ParkingLoader';
 import { carPaint } from '../lib/carColors';
 import Mapbox, { Camera, CircleLayer, Logger, MapView, ShapeSource, SymbolLayer, VectorSource } from '@rnmapbox/maps';
@@ -452,12 +453,7 @@ export default function LocationMap({
               id="parking-sign-badges"
               filter={['==', ['get', 'markerType'], 'badge']}
               style={{
-                circleColor: [
-                  'match', ['get', 'type'],
-                  'no_parking', '#eab308',
-                  'no_standing', '#dc2626',
-                  '#2563eb',
-                ],
+                circleColor: markerColor,
                 circleRadius: 8,
                 circleStrokeColor: '#ffffff',
                 circleStrokeWidth: ['case', ['==', ['get', 'signId'], selectedParkingSignId || ''], 3, 1],

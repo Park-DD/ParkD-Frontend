@@ -1,3 +1,4 @@
+import { describeRule } from '../lib/parkingRules.mjs';
 import ParkingLoader from '../components/ParkingLoader';
 import { useAuth } from '@clerk/expo';
 import * as DocumentPicker from 'expo-document-picker';
@@ -33,6 +34,7 @@ export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile'
   const [job, setJob] = useState(null);
   const [mapping, setMapping] = useState(null);
   const [field, setField] = useState(null);
+  const [accepted, setAccepted] = useState([]);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -101,6 +103,8 @@ export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile'
   // profile already has numeric bounds and the editable form has not rendered yet.
   async function submit(action, id = job.id, detected) {
     let body;
+    if (action === '/preview') setAccepted([]);
+    if (action === '/approve') body = { accepted };
     if (detected) body = { profile: detected };
     else if (action === '/preview') {
       const bounds = mapping.bounds.split(',').map(v => v.trim() ? Number(v) : NaN);
@@ -216,6 +220,21 @@ export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile'
                 {Object.entries(preview.report.excluded).map(([key, count]) =>
                   <Text key={key} style={s.label}>{key.replaceAll('_', ' ')} · {count}</Text>)}
               </View>
+              {!published && preview.report.unresolved > 0 && <View style={s.card}>
+                <Text style={s.heading}>{preview.report.unresolved} unresolved before review</Text>
+                <Text style={s.muted}>Showing up to ten panels. Only selected proposals become rules on publication. Other signs remain unverified.</Text>
+                {preview.review?.map(row => (
+                  <View key={row.fingerprint}>
+                    <Text style={s.label}>Row {row.source_row} · {row.sign_code} {row.description}</Text>
+                    <Text style={s.muted}>{row.error || describeRule(row.proposal)}</Text>
+                    {row.proposal && <Button subtle title={accepted.includes(row.token) ? 'Undo approval' : 'Approve proposal'}
+                      onPress={() => {
+                        setConfirm(false);
+                        setAccepted(list => list.includes(row.token) ? list.filter(t => t !== row.token) : [...list, row.token]);
+                      }} />}
+                  </View>
+                ))}
+              </View>}
               {PreviewMap && preview.rows.length > 0 && <View style={s.card}>
                 <Text style={s.heading}>Sample sign locations</Text>
                 <PreviewMap samples={preview.rows} />
@@ -224,6 +243,7 @@ export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile'
                 <View key={row.source_row} style={s.card}>
                   <Text style={s.tag}>ROW {row.source_row}   /   {row.sign_code || 'NO CODE'}</Text>
                   <Text style={s.heading}>{row.description || 'No description'}</Text>
+                  <Text style={s.muted}>{describeRule(row.rule)}</Text>
                   <Text style={s.muted}>{[row.street, row.side, row.category !== 'UNKNOWN' && row.category].filter(Boolean).join(' · ')}</Text>
                   <Text selectable style={s.label}>{row.latitude}, {row.longitude}</Text>
                 </View>
@@ -232,7 +252,7 @@ export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile'
                 {preview.live && preview.report.staged > 0 ? confirm ? (
                   <View style={s.card}>
                     <Text style={s.heading}>Publish {mapping.city} signs to the live map?</Text>
-                    <Text style={s.muted}>This inserts or updates all {preview.report.staged} accepted signs. Excluded rows are skipped. Existing signs missing from this file stay on the map.</Text>
+                    <Text style={s.muted}>{accepted.length} proposals selected. This inserts or updates all {preview.report.staged} accepted signs. Excluded rows are skipped. Existing signs missing from this file stay on the map.</Text>
                     <Button title="Confirm publication" onPress={() => run('Importing signs…', () => submit('/approve'))} />
                     <Button subtle title="Cancel" onPress={() => setConfirm(false)} />
                   </View>
