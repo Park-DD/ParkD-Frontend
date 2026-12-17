@@ -1,3 +1,4 @@
+import { describeRule } from '../lib/parkingRules.mjs';
 import ParkingLoader from './ParkingLoader';
 import ReportSign from './ReportSign';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -572,7 +573,7 @@ export default function ParkingAssistant({
                         <View key={`${sign.id}-${index}`} style={styles.signRule}>
                           <Text style={styles.signRuleNumber}>{index + 1}</Text>
                           <Text selectable style={styles.signRuleText}>
-                            {sign.description || sign.code}
+                            {sign.description || sign.code}{'\n'}{describeRule(sign.rule)}
                           </Text>
                         </View>
                       ))}

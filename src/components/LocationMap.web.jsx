@@ -1,3 +1,4 @@
+import { markerColor } from '../lib/parkingRules.mjs';
 import ParkingLoader from './ParkingLoader';
 import { useAuth } from '@clerk/expo';
 import { operationsRequest } from '../lib/parkingApi';
@@ -320,12 +321,7 @@ export default function LocationMap({
             'source-layer': 'parking_signs',
             filter: ['==', ['get', 'markerType'], 'badge'],
             paint: {
-              'circle-color': [
-                'match', ['get', 'type'],
-                'no_parking', '#eab308',
-                'no_standing', '#dc2626',
-                '#2563eb',
-              ],
+              'circle-color': markerColor,
               'circle-radius': 8,
               'circle-stroke-color': '#ffffff',
               'circle-stroke-width': 1,
