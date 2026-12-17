@@ -9,9 +9,11 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [moving, setMoving] = useState(false);
+  // A pin move is a local draft. Keep the selected record intact until the edit is confirmed.
   const focus = point || selected;
   const lat = focus?.latitude;
   const lng = focus?.longitude;
+
   useEffect(() => {
     try {
       const instance = new mapboxgl.Map({
@@ -30,9 +32,11 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
       return () => cancelAnimationFrame(frame);
     }
   }, []);
+
   useEffect(() => {
     if (Number.isFinite(lng) && Number.isFinite(lat)) map.current?.easeTo({ center: [lng,lat], zoom: 17, duration: 450 });
   }, [lat,lng]);
+
   useEffect(() => {
     if (!map.current) return;
     const markers = rows.map(row => {
@@ -47,16 +51,20 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
     });
     return () => markers.forEach(marker => marker.remove());
   }, [rows,selected,point,onSelect]);
+
   useEffect(() => {
     const instance = map.current;
     if (!moving || !instance || !onPoint) return;
+
     const move = ({ lngLat }) => {
       onPoint({ latitude: +lngLat.lat.toFixed(7), longitude: +lngLat.lng.toFixed(7) });
       setMoving(false);
     };
+
     instance.on('click', move);
     return () => instance.off('click', move);
   }, [moving,onPoint]);
+
   return <div className="ops-map">
     <div className="ops-map-frame">
       <div ref={container} className="ops-canvas" />
@@ -73,10 +81,12 @@ export function SignMap({ rows, selected, onSelect, onArea, point, onPoint }) {
 
 export default function SignEditor({ sign, rows, select, area, save, busy }) {
   const [draft, setDraft] = useState(sign);
+
   const field = (name, label, required = false) => <label>{label}
     <input required={required} maxLength={name === 'borough' ? 80 : 255} value={draft[name] || ''}
       onChange={e => setDraft({ ...draft, [name]: e.target.value })} />
   </label>;
+
   return <div className="ops-card">
     <SignMap rows={rows} selected={sign} point={draft} onSelect={select} onArea={area}
       onPoint={point => setDraft({ ...draft, ...point })} />

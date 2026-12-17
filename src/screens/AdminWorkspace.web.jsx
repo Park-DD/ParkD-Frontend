@@ -14,6 +14,21 @@ const date = value => value ? new Date(value).toLocaleString() : 'No data yet';
 const number = value => Number(value || 0).toLocaleString();
 const summaries = ['overview','health','notifications','settings'];
 
+function ImportMap({ samples }) {
+  const [index, setIndex] = useState(0);
+  const points = samples.map(row => ({
+    id: row.source_row, latitude: Number(row.latitude), longitude: Number(row.longitude),
+    street: row.street || row.description || row.sign_code,
+  }));
+  return <section aria-label="Sample sign locations">
+    <SignMap rows={points} selected={points[index]} onSelect={row => setIndex(points.indexOf(row))} />
+    <div className="ops-row">{points.map((row, i) =>
+      <button key={row.id} type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>Row {row.id}</button>
+    )}</div>
+    <p>{points[index].street}</p>
+  </section>;
+}
+
 function Summary({ data, page, go, confirm }) {
   const stats = [
     ['Registered users',data.registered,'users'], ['Active today',data.daily], ['Active · 30 days',data.monthly],
@@ -81,10 +96,17 @@ export default function AdminWorkspace({ getToken, onClose }) {
   const [busy, setBusy] = useState(false);
   const token = useRef(getToken);
   const dialog = useRef(null);
+
   useEffect(() => { token.current = getToken; }, [getToken]);
+
   useEffect(() => { if (pending) dialog.current?.showModal(); }, [pending]);
+
   const api = useCallback((path, method, body) => operationsRequest(() => token.current(), 'admin/' + path, method, body), []);
+
+  // Several pages render different sections of the same overview response. Imports own
+  // their upload and polling cycle and must skip this page loader.
   const summary = summaries.includes(page);
+
   useEffect(() => {
     if (page === 'imports') return;
     let live = true;
@@ -94,11 +116,29 @@ export default function AdminWorkspace({ getToken, onClose }) {
     }).catch(e => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [api, page, offset, filters, revision, summary]);
-  function reset() { setError(''); setNotice(''); select(null); setData(null); refresh(v => v + 1); }
-  function go(next, criteria = {}) {
-    reset(); setPage(next); setSearch(criteria.q || ''); setFilters(criteria); setOffset(0);
+
+  function reset() {
+    setError('');
+    setNotice('');
+    select(null);
+    setData(null);
+    refresh(v => v + 1);
   }
-  function confirm(path, method, payload, label) { setPending({ path, method, payload, label }); setError(''); }
+
+  function go(next, criteria = {}) {
+    reset();
+    setPage(next);
+    setSearch(criteria.q || '');
+    setFilters(criteria);
+    setOffset(0);
+  }
+
+  function confirm(path, method, payload, label) {
+    setPending({ path, method, payload, label });
+    setError('');
+  }
+
+  // Keep the intended change pending until the administrator supplies the audit reason.
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -107,10 +147,13 @@ export default function AdminWorkspace({ getToken, onClose }) {
     setBusy(true);
     try {
       await api(pending.path, pending.method, { ...pending.payload, reason });
-      setPending(null); reset(); setNotice('Change saved and recorded in the activity log.');
+      setPending(null);
+      reset();
+      setNotice('Change saved and recorded in the activity log.');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
+
   const rows = Array.isArray(data) ? data : [];
   const pick = selected || rows[0];
   return <div className="ops">
@@ -122,7 +165,7 @@ export default function AdminWorkspace({ getToken, onClose }) {
     <main key={page + offset}>
       <header><div><small>PARKD / OPERATIONS</small><h1>{pages[page]}</h1></div>
         {page !== 'imports' && <button onClick={reset}>Refresh</button>}</header>
-      {page === 'imports' ? <div className="ops-import"><AdminImports onBack={() => go('history')} backLabel="Import history" /></div> :
+      {page === 'imports' ? <div className="ops-import"><AdminImports PreviewMap={ImportMap} onBack={() => go('history')} backLabel="Import history" /></div> :
       <>
         {['signs','users'].includes(page) && <form className="ops-row" onSubmit={e => {
           e.preventDefault(); go(page, { q: search.trim(), ...(filters.flagged && { flagged: 'true' }) });

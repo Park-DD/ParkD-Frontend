@@ -23,10 +23,12 @@ function Button({ title, onPress, subtle, disabled }) {
   );
 }
 
-export default function AdminImports({ onBack, backLabel = 'Profile' }) {
+export default function AdminImports({ onBack, PreviewMap, backLabel = 'Profile' }) {
   const { getToken } = useAuth();
   const insets = useSafeAreaInsets();
   const scroll = useRef(null);
+  // The upload ID is available before the React state update. Use it to stop polling
+  // when the administrator leaves or starts another upload.
   const active = useRef(null);
   const [job, setJob] = useState(null);
   const [mapping, setMapping] = useState(null);
@@ -39,10 +41,12 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
   const [pending, setPending] = useState(false);
 
   const tokenProvider = useRef(getToken);
+
   useEffect(() => () => {
     if (active.current) discardImport(tokenProvider.current, active.current).catch(() => {});
     active.current = null;
   }, []);
+
   function top() { scroll.current?.scrollTo({ y: 0, animated: false }); }
 
   async function run(label, task) {
@@ -212,6 +216,10 @@ export default function AdminImports({ onBack, backLabel = 'Profile' }) {
                 {Object.entries(preview.report.excluded).map(([key, count]) =>
                   <Text key={key} style={s.label}>{key.replaceAll('_', ' ')} · {count}</Text>)}
               </View>
+              {PreviewMap && preview.rows.length > 0 && <View style={s.card}>
+                <Text style={s.heading}>Sample sign locations</Text>
+                <PreviewMap samples={preview.rows} />
+              </View>}
               {preview.rows.map(row => (
                 <View key={row.source_row} style={s.card}>
                   <Text style={s.tag}>ROW {row.source_row}   /   {row.sign_code || 'NO CODE'}</Text>
