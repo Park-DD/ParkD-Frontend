@@ -15,7 +15,11 @@ const time = value => [Math.floor(value / 60), value % 60].map(n => String(n).pa
 export function describeRule(rule) {
   if (!rule) return 'Schedule unverified. Check the posted sign.';
   const { type, startMinutes, endMinutes, timezone } = rule;
-  const when = rule.days.length === 7 ? 'Daily' : rule.days.map(d => days[d]).join(', ');
+  const weekdays = rule.days.map(d => days[d]).join(', ');
+  const ordinals = ['','1st','2nd','3rd','4th','5th'];
+  const when = rule.weeksOfMonth
+    ? rule.weeksOfMonth.map(n => ordinals[n]).join(' & ') + ' ' + weekdays + ' of the month'
+    : rule.days.length === 7 ? 'Daily' : weekdays;
   const hours = startMinutes === 0 && endMinutes === 1440 ? 'all day' :
     time(startMinutes) + '–' + time(endMinutes) + (endMinutes < startMinutes ? ' next day' : '');
   return [type.replaceAll('_', ' '), when + ' ' + hours, timezone].join(' · ');
