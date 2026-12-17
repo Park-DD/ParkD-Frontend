@@ -1,3 +1,4 @@
+import TestAd from '../components/TestAd';
 import ParkingLoader from '../components/ParkingLoader';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -45,7 +46,7 @@ function EditName({ user, onDone }) {
   );
 }
 
-export default function AccountScreen({ inline = false, page, setPage, user }) {
+export default function AccountScreen({ inline = false, essentialTask = true, page, setPage, user }) {
   const insets = useSafeAreaInsets();
   const close = () => setPage(null);
   const back = () => setPage('profile');
@@ -120,6 +121,7 @@ export default function AccountScreen({ inline = false, page, setPage, user }) {
                 <Text style={styles.cross}>›</Text>
               </Pressable>
             )}
+            {page === 'profile' && user && !admin && <TestAd key={user.id} essentialTask={essentialTask} />}
           </ScrollView>
         </View>
       )}

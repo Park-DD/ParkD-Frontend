@@ -162,7 +162,8 @@ export default function HomeScreen() {
       >
         <Image resizeMode="contain" source={carIcon} style={{ width: 42, height: 36 }} />
       </Pressable>
-      <AccountScreen page={accountPage} setPage={setAccountPage} user={user} />
+      <AccountScreen essentialTask={Boolean(isParkingMode || isPickingParkingLocation || selectedParkingLocation ||
+        selectedParkingSign || isCarsOpen || focusedParkedCar)} page={accountPage} setPage={setAccountPage} user={user} />
       <Modal
         transparent
         animationType="slide"
