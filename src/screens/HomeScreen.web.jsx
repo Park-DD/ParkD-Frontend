@@ -225,7 +225,8 @@ export default function HomeScreen() {
             onCarSaved={handleCarSaved}
           />
         ) : (
-          <AccountScreen inline page={panel} setPage={setPanel} user={user} />
+          <AccountScreen inline essentialTask={Boolean(closing || isParkingMode || isPickingParkingLocation ||
+            selectedParkingLocation || selectedParkingSign || isCarsOpen || focusedParkedCar)} page={panel} setPage={setPanel} user={user} />
         ), showingCars ? 'Cars' : 'Account', panel
       )}
     </View>

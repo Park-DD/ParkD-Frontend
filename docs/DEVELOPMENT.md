@@ -62,6 +62,10 @@ The Clerk role controls visibility. The server checks permission again for every
 
 The initial upload uses `text/csv`. Subsequent requests use the job ID and JSON. The first preview can start before React has rendered the editable mapping, so it uses the numeric bounds returned by the upload. Later previews parse the bounds field. Preview and approval return HTTP 202 while the server works. Only `published` indicates a completed import.
 
+## Test placement
+
+In development only, set EXPO_PUBLIC_TEST_ADS=1 and EXPO_PUBLIC_AD_KILL_SWITCH=0 and restart Expo. Open a non-admin profile outside a parking flow. The local mock uses synthetic consent and a free entitlement. Closing within 1.5 seconds cancels the placement. The process shares a 30 minute cooldown and a rolling cap of three per 24 hours. Restarting resets the mock. Remove either setting and restart to disable. No advertising service, tracking or purchase flow is connected. Live consent, entitlement verification, durable caps and remote shutdown require approval and integration before any release.
+
 ## Verify a change
 
 Run these commands from `ParkD-Frontend`.
