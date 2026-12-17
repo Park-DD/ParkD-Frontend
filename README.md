@@ -1,6 +1,17 @@
-# FrontendNative
+# ParkD client
 
-This Expo app runs the Mapbox map on iOS and Android using the native Mapbox SDK. The Expo web target uses Mapbox GL JS. Zoom with a pinch or double-tap, or use the on-map **+** and **−** controls. The app requests foreground location access and shows a marker at your current position. It restores the last map position when available; the **My location** button recenters on you. Parking sign pins use NYC's mapped coordinates and are shown while choosing a parking spot. Selecting a pin zooms in and shows its sign rules. Save that spot, or save without a sign for private/off-street parking.
+[Developer guide](docs/DEVELOPMENT.md) · [Environment setup](#configure-mapbox) · [Admin workspace](#admin-workspace-and-sign-reports) · [Testing](docs/DEVELOPMENT.md#verify-a-change)
+
+The repository directory is `ParkD-Frontend`. The Expo project and installed development app use the name **FrontendNative**.
+
+This Expo app runs the Mapbox map on iOS and Android using the native Mapbox SDK. The Expo web target uses Mapbox GL JS. Zoom with a pinch or double-tap, or use the on-map **+** and **−** controls. The app requests foreground location access and shows a marker at your current position. It restores the last map position when available; the **My location** button recenters on you. While choosing a parking spot, drivers can see public sign pins in cities with published data. Selecting a pin zooms in and shows its sign rules. Save that spot, or save without a sign for private/off-street parking.
+
+## Local web quick start
+
+1. Configure the three public environment values below. Use the same Clerk application as the API.
+2. Start the API from the separate `ParkD-Backend` directory. Check its `/health` endpoint.
+3. In `ParkD-Frontend`, run `npm ci` on a fresh checkout and then `npm run web`.
+4. Sign in and open the map. For device builds and troubleshooting, see the platform instructions below.
 
 ## Project structure
 
@@ -16,7 +27,7 @@ The app source is JavaScript and JSX; the unused TypeScript starter files and Ty
 ## How the frontend works
 
 - `HomeScreen` owns app-level state and keeps the map mounted while account or car profiles are shown in a modal. `.web.jsx` files provide the web-specific screen and map implementations.
-- `LocationMap` renders the current-location marker, saved-car markers, and NYC parking-sign vector tiles. Sign tiles load as map tiles; a tap fetches that sign's full rules from the backend.
+- `LocationMap` renders the current-location marker, saved-car markers, and published parking-sign vector tiles. Sign tiles load as map tiles; a tap fetches that sign's full rules from the backend.
 - `ParkingAssistant` coordinates parking actions. Current-location and map-picked spots share a pin preview before saving. The confirmation names the car and indicates when the save replaces its existing spot. GPS and manual spots save without a sign ID. A sign-based save stores the linked sign ID and its mapped location.
 - Tap a parked-car pin or **Find my car** to center the map on a saved spot and see when it was saved. Switch between parked cars in the panel, open walking directions in Google Maps, or confirm **I moved my car** to clear that car’s saved spot.
 - Add a note when saving a spot or edit it in **Find my car**. Signed-in accounts can view their last synced pins, notes, and coordinates offline. Parking changes and live maps require a connection. On web, the app page must already be open or available in the browser cache.
@@ -26,7 +37,7 @@ The app source is JavaScript and JSX; the unused TypeScript starter files and Ty
 
 ## Configure Mapbox
 
-Create `FrontendNative/.env.local` with a Mapbox **public** access token:
+Create `ParkD-Frontend/.env.local` with a Mapbox **public** access token:
 
 ```env
 EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.your_public_token
@@ -51,7 +62,7 @@ The native sign-in/sign-up and profile screens use Clerk's native components. Th
 
 ## Configure the backend
 
-Parking data is stored by the Express backend. Set `EXPO_PUBLIC_API_BASE_URL` in `FrontendNative/.env.local` to the backend's reachable URL:
+Parking data is stored by the Express backend. Set `EXPO_PUBLIC_API_BASE_URL` in `ParkD-Frontend/.env.local` to the backend's reachable URL:
 
 ```env
 EXPO_PUBLIC_API_BASE_URL=http://192.168.1.10:3000
@@ -59,7 +70,7 @@ EXPO_PUBLIC_API_BASE_URL=http://192.168.1.10:3000
 
 Use your computer's LAN IP when testing on a physical device; `localhost` on a phone refers to the phone itself. For web on the same computer, `http://localhost:3000` can be used. Restart Expo after changing the value.
 
-The backend needs its existing `DATABASE_URL`, the same app's `CLERK_PUBLISHABLE_KEY`, and its server-side `CLERK_SECRET_KEY` in `Backend/.env`. Do not put the Clerk secret key in the Expo app. Start the backend with `npm run dev`. The API verifies Clerk session tokens and stores each signed-in user's cars and current parking spot in the configured database. NYC parking signs load from public, cacheable vector tiles as the map is panned or zoomed in; tapping a sign fetches its full rule descriptions.
+The backend needs its existing `DATABASE_URL`, the same app's `CLERK_PUBLISHABLE_KEY`, and its server-side `CLERK_SECRET_KEY` in `ParkD-Backend/.env`. Do not put the Clerk secret key in the Expo app. Start the backend with `npm run dev`. The API verifies Clerk session tokens and stores each signed-in user's cars and current parking spot in the configured database. Published parking signs load from public, cacheable vector tiles as the map is panned or zoomed in; tapping a sign fetches its full rule descriptions.
 
 The iOS app target disables Xcode's user-script sandbox so the CocoaPods resource-copy phase can create its temporary resource list. CocoaPods targets retain their default sandbox settings.
 
@@ -69,7 +80,7 @@ ParkD needs its own **FrontendNative development build** to load native Mapbox a
 
 ### First-time EAS setup
 
-This checkout is already linked to an EAS project and has a `development` profile in `eas.json`. Repeat project setup only for a new, unlinked project. Run these commands from `FrontendNative`:
+This checkout is already linked to an EAS project and has a `development` profile in `eas.json`. Repeat project setup only for a new, unlinked project. Run these commands from `ParkD-Frontend`.
 
 ```bash
 npx eas-cli@latest login
@@ -92,7 +103,7 @@ When the build finishes, open the **EAS APK download link** on your Android phon
 
 ### Connect to Metro for everyday testing
 
-Keep your phone and computer on the same Wi-Fi network. From `FrontendNative`, run:
+Keep your phone and computer on the same Wi-Fi network. Start Metro from `ParkD-Frontend`.
 
 ```bash
 npm start -- --lan
@@ -137,6 +148,8 @@ See Expo's [log locations and commands](https://docs.expo.dev/workflow/logging/)
 
 Use a Clerk account with public metadata role `admin`. On web, open the profile photo and choose **Admin dashboard**. Use **Back to map** to return. Native administrators retain the mobile CSV importer.
 
-Open **Signs & map** to search by street, borough, code or ID. Select a result, move its pin if needed, and review the changes. Enter a reason to commit an edit. Report decisions are separate from public rule changes. **Import history** covers publications made after the history feature is installed.
+Open **Data imports** to preview one city's CSV. Review the detected city, mapped fields, excluded rows and sample pins. Use **Edit mapping** for corrections. **Publish to live map** asks for confirmation before changing public signs. Once the multi-city API and client are deployed, uploading another supported city requires no new app build. Street-cleaning reminders still depend on NYC rules.
+
+Open **Signs & map** to search by street, city, borough, code or ID. Select a result, move its pin if needed, and review the changes. Enter a reason to commit an edit. Report decisions are separate from public rule changes. **Import history** covers publications made after the history feature is installed.
 
 In the parking flow, select a sign and choose **Report a sign issue**. To report a missing sign, preview a pin, check its location, and choose **Report a missing sign here**. Sending a report does not save a parking spot. Avoid personal details in the note.
