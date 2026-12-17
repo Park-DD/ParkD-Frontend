@@ -8,6 +8,7 @@ export default function useParkedCars(userId) {
   const [snapshot, setSnapshot] = useState(null);
   const [selection, setSelection] = useState(null);
   const writes = useRef(Promise.resolve());
+  // Hide the previous account's data immediately, even before the next storage read starts.
   const parkedCars = snapshot?.userId === userId ? snapshot?.cars ?? noParkedCars : noParkedCars;
   const isCachedParking = snapshot?.userId === userId && Boolean(snapshot?.cached);
 
@@ -19,6 +20,7 @@ export default function useParkedCars(userId) {
     loadParkedCars(userId).then(value => {
       if (active && value !== null) {
         const cars = readParkedCars(value);
+        // The API can finish before storage. A late cache read must never replace live pins.
         setSnapshot(current => current?.userId === userId ? current : { userId, cars, cached: true });
       }
     }).catch(() => {
@@ -41,6 +43,7 @@ export default function useParkedCars(userId) {
       Date.parse(second.parking.parkedAt) - Date.parse(first.parking.parkedAt));
     setSnapshot({ userId, cars: newestFirst });
   }, [userId]);
+
   const selectParkedCar = useCallback(carId => {
     setSelection(carId ? { userId, carId } : null);
   }, [userId]);

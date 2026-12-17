@@ -32,6 +32,7 @@ export default function HomeScreen() {
   const [selectedParkingSign, setSelectedParkingSign] = useState(null);
   const [isCarsOpen, setIsCarsOpen] = useState(false);
   const [accountPage, setAccountPage] = useState(null);
+
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -47,10 +48,12 @@ export default function HomeScreen() {
       return crossesSearchZoomThreshold || centerMovedEnough || zoomChangedEnough ? nextCenter : previous;
     });
   }, []);
+
   const handleCarDeleted = useCallback(carId => {
     removeParkedCar(carId);
     setParkingStateVersion(version => version + 1);
   }, [removeParkedCar]);
+
   const handleCarSaved = useCallback(() => {
     setParkingStateVersion(version => version + 1);
   }, []);

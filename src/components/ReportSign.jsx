@@ -11,6 +11,7 @@ export default function ReportSign({ sign, point, getToken }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const target = sign ? { signId: sign.id } : { latitude: point.latitude, longitude: point.longitude };
+
   async function submit() {
     setBusy(true);
     try {
@@ -22,6 +23,7 @@ export default function ReportSign({ sign, point, getToken }) {
       setBusy(false);
     }
   }
+
   if (status === 'sent') return <Text accessibilityRole="alert" style={s.text}>Report submitted for review. Thank you.</Text>;
   return (
     <View style={s.box}>
@@ -46,6 +48,7 @@ export default function ReportSign({ sign, point, getToken }) {
     </View>
   );
 }
+
 const s = StyleSheet.create({
   box: { gap: 8, paddingVertical: 4 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -51,11 +51,13 @@ export default function LocationMap({
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const { getToken } = useAuth();
   const counted = useRef(false);
+
   useEffect(() => {
     if (!isMapLoaded || counted.current) return;
     counted.current = true;
     operationsRequest(getToken, 'map-load', 'POST').catch(() => {});
   }, [isMapLoaded, getToken]);
+
   useEffect(() => {
     onLocationChange?.(location);
   }, [location, onLocationChange]);
@@ -121,11 +123,13 @@ export default function LocationMap({
       shouldCenterOnLocation.current = false;
       shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
     };
+
     const handleZoomStart = event => {
       if (event.originalEvent) {
         markGesture();
       }
     };
+
     const saveViewport = event => {
       if (!shouldSaveViewport.current && !event.saveMainViewport) {
         return;
@@ -140,6 +144,7 @@ export default function LocationMap({
         zoom: map.getZoom(),
       });
     };
+
     map.on('dragstart', markGesture);
     map.on('zoomstart', handleZoomStart);
     map.on('moveend', saveViewport);
@@ -167,6 +172,7 @@ export default function LocationMap({
 
     const carsWithParking = parkedCars.filter(car => car.parking?.location);
     const markers = parkedCarMarkersRef.current;
+    // Keep one DOM marker per car across refreshes. Remove only the cars that lost their spots.
     const parkedCarIds = new Set(carsWithParking.map(car => car.id));
     for (const [carId, marker] of markers) {
       if (!parkedCarIds.has(carId)) {
@@ -226,6 +232,7 @@ export default function LocationMap({
     const map = mapRef.current;
     const card = parkingPanelRef.current;
     if (!isMapLoaded || !isParkingMode || !map || !card) return;
+
     const update = () => {
       const sheet = window.matchMedia('(max-width: 680px)').matches;
       const left = sheet ? 0 : card.offsetLeft + card.offsetWidth;
@@ -233,6 +240,7 @@ export default function LocationMap({
       const current = map.getPadding();
       if (current.left !== left || current.bottom !== bottom) map.setPadding({ left, bottom });
     };
+
     update();
     const observer = new ResizeObserver(update);
     observer.observe(card);
@@ -286,11 +294,13 @@ export default function LocationMap({
       map.touchZoomRotate.enable();
       map.doubleClickZoom.enable();
       mapRef.current = map;
+
       const onStyleError = event => {
         if (!event.sourceId && !map.isStyleLoaded()) {
           setError('Map unavailable. Check your connection and Mapbox configuration.');
         }
       };
+
       map.on('error', onStyleError);
       map.on('load', () => {
         map.off('error', onStyleError);
@@ -452,6 +462,7 @@ export default function LocationMap({
     if (!map || !isMapLoaded || !isParkingMode || !parkingSignTileUrl) {
       return undefined;
     }
+
     const selectParkingSign = event => {
       if (isPickingParkingLocation) {
         onParkingLocationPick?.({
@@ -478,6 +489,7 @@ export default function LocationMap({
         map.easeTo({ center: feature.geometry.coordinates, zoom: 19, duration: 450 });
       }
     };
+
     map.on('click', selectParkingSign);
     return () => map.off('click', selectParkingSign);
   }, [isMapLoaded, isParkingMode, isPickingParkingLocation, onParkingLocationPick, onParkingSignSelect]);

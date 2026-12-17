@@ -34,6 +34,7 @@ export default function AccountSettings({ inline = false, user, onBack, onClose 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
 
+  // Clear verification codes and password drafts when switching account tasks.
   function open(next) {
     setPanel(next);
     setDraft(next === 'username' ? user.username : '');

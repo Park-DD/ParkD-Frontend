@@ -94,6 +94,7 @@ export default function LocationMap({
       shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
     }
   }, [focusedParkedCar, isParkingMode]);
+
   const handleMapIdle = useCallback(state => {
     const center = state.properties.center;
     const zoom = state.properties.zoom;
@@ -113,6 +114,7 @@ export default function LocationMap({
     const [longitude, latitude] = center;
     onParkingSearchCenterChange?.({ latitude, longitude, zoom });
   }, [focusedParkedCar, isParkingMode, onMapViewportChange, onParkingSearchCenterChange]);
+
   const changeZoom = useCallback(amount => {
     shouldCenterOnLocation.current = false;
     shouldSaveViewport.current = !isParkingMode && !focusedParkedCar;
@@ -254,6 +256,8 @@ export default function LocationMap({
     }
   }, [onParkedCarSelect]);
 
+  // Tile badges carry summaries. A null signs field tells ParkingAssistant to fetch the
+  // full detail record before the driver reviews this location.
   const handleParkingSignPress = useCallback(event => {
     const feature = event.features?.find(candidate => (
       candidate.properties?.signId &&

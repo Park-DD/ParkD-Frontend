@@ -2,6 +2,8 @@ export function parkedCarCacheKey(userId) {
   return `parkd-parked-cars-v1-${encodeURIComponent(userId)}`;
 }
 
+// Persist only the fields needed to find a parked car offline. Full sign rules and
+// reminder eligibility can change between sessions and must come from the API.
 export function serializeParkedCars(cars) {
   return JSON.stringify(cars.map(({ id, name, make, model, color, parking }) => ({
     id, name, make, model, color,

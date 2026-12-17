@@ -33,6 +33,7 @@ export default function HomeScreen() {
   const [panel, setPanelContent] = useState(null);
   const [closing, setClosing] = useState(false);
   const isParkingMode = panel === 'parking';
+
   const showPanel = useCallback(next => {
     if (next !== 'parking') {
       setSelectedParkingSign(null);
@@ -42,6 +43,7 @@ export default function HomeScreen() {
     setClosing(false);
     setPanelContent(next);
   }, []);
+
   const setPanel = next => {
     if (!next && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       setClosing(true);
@@ -62,6 +64,7 @@ export default function HomeScreen() {
   const showingCars = panel === 'cars';
   const isCarsOpen = showingCars && !closing;
   const isAccountOpen = Boolean(panel && !isParkingMode && !showingCars && !closing);
+
   const updateParkingSearchCenter = useCallback(nextCenter => {
     // Avoid re-querying sign tiles for tiny map movements.
     setParkingSearchCenter(previous => {
@@ -77,10 +80,12 @@ export default function HomeScreen() {
       return crossesSearchZoomThreshold || centerMovedEnough || zoomChangedEnough ? nextCenter : previous;
     });
   }, []);
+
   const handleCarDeleted = useCallback(carId => {
     removeParkedCar(carId);
     setParkingStateVersion(version => version + 1);
   }, [removeParkedCar]);
+
   const handleCarSaved = useCallback(() => {
     setParkingStateVersion(version => version + 1);
   }, []);
@@ -111,6 +116,7 @@ export default function HomeScreen() {
 
   const parkingStep = selectedParkingSign?.id || (selectedParkingLocation
     ? 'pin' : isPickingParkingLocation ? 'pick' : 'options');
+
   function renderPanel(content, label, step) {
     return (
       <aside

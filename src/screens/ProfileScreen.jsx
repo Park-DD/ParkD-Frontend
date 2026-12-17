@@ -40,6 +40,8 @@ const carFormSections = [
   },
 ];
 
+// Match the API's case and whitespace rules for early feedback. The database handles
+// concurrent saves from other sessions.
 function nicknameKey(value) {
   return value.trim().replace(/\s+/g, ' ').toLowerCase();
 }

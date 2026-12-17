@@ -27,6 +27,8 @@ const apiClient = create({
   headers: { Accept: 'application/json' },
 });
 
+// Preserve the Axios error as the cause so parking actions can distinguish a stale spot
+// from a network failure without parsing the message.
 async function request(getToken, path, options = {}) {
   getApiBaseUrl();
   // User/car endpoints use the active Clerk session; the sign-detail endpoint is public.

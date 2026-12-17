@@ -94,6 +94,7 @@ export default function ParkingAssistant({
   if (showParkedList && (focusedParkedCar || !finderVisible)) {
     setShowParkedList(false);
   }
+
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     const show = Keyboard.addListener('keyboardWillShow', event => setKeyboardHeight(event.endCoordinates.height));
@@ -103,6 +104,7 @@ export default function ParkingAssistant({
       hide.remove();
     };
   }, []);
+
   const [isCarPickerOpen, setIsCarPickerOpen] = useState(false);
   const [hasChosenCar, setHasChosenCar] = useState(false);
   const [pickerHeight] = useState(() => new Animated.Value(0));
@@ -137,6 +139,8 @@ export default function ParkingAssistant({
     getTokenRef.current = getToken;
   }, [getToken]);
 
+  // The assistant needs every car for selection. The map and offline finder only need
+  // cars with current spots. Refresh both views from the same response.
   const applyParkingState = useCallback(state => {
     setParkingState(state);
     setLoadError(null);
@@ -316,9 +320,12 @@ export default function ParkingAssistant({
     setIsSaving(true);
     try {
       const updated = await updateParkingDetails(getToken, car.id, car.parking.id, changes);
+
+      // A save can finish after the car has moved. Apply its response only to the edited spot.
       const updateCar = candidate => candidate.id === car.id && candidate.parking?.id === car.parking.id
         ? { ...candidate, parking: { ...candidate.parking, ...updated } }
         : candidate;
+
       setParkingState(previous => ({ ...previous, cars: previous.cars.map(updateCar) }));
       onParkedCarsChange(parkedCars.map(updateCar));
     } catch (error) {
