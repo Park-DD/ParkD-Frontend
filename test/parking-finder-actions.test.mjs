@@ -232,6 +232,7 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
   const state = [];
   let cursor = 0;
   const Settings = component('AccountSettings', {
+    '../lib/parkedCarsStorage': { locationCache: { activate: async id => actions.push(['clear',id]) } },
     react: { useState(initial) {
       const index = cursor++;
       if (!(index in state)) state[index] = initial;
@@ -330,9 +331,9 @@ test('ParkD settings call Clerk actions and require confirmation for deletion', 
   render().find(node => node.props.accessibilityState?.expanded === false).props.onPress();
   await tap('Delete account');
   await tap('Permanently delete account');
-  assert.deepEqual(actions.splice(0), ['delete', 'close']);
+  assert.deepEqual(actions.splice(0), ['delete', ['clear',null], 'close']);
   await tap('Sign out');
-  assert.deepEqual(actions, ['signOut', 'close']);
+  assert.deepEqual(actions, ['signOut', ['clear',null], 'close']);
 });
 
 test('web map panels reverse dismissal and keep parking details through the exit animation', t => {

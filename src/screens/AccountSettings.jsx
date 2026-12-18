@@ -1,3 +1,4 @@
+import { locationCache } from '../lib/parkedCarsStorage';
 import ParkingLoader from '../components/ParkingLoader';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
@@ -253,6 +254,7 @@ export default function AccountSettings({ inline = false, user, onBack, onClose 
         {!focusSection && <View style={[styles.group, inline && styles.webGroup]}>
           <Action disclosure label="Sign out" disabled={busy} onPress={() => run('session', async () => {
             await signOut();
+            await locationCache.activate(null);
             onClose();
           })} />
           {feedback('session')}
@@ -265,6 +267,7 @@ export default function AccountSettings({ inline = false, user, onBack, onClose 
             <Action danger label="Permanently delete account" disabled={busy}
               onPress={() => run('delete', async () => {
                 await deleteAccount();
+                await locationCache.activate(null);
                 onClose();
               })} />
             {feedback('delete')}

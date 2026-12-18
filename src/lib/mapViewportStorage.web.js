@@ -1,4 +1,4 @@
-const storageKey = 'parkd.mapViewport.v1';
+import { locationCache } from './parkedCarsStorage';
 
 // Keep validation identical to native so both platforms restore the same viewport shape.
 function parseMapViewport(value) {
@@ -23,11 +23,11 @@ function parseMapViewport(value) {
   return { center, zoom };
 }
 
-export async function loadMapViewport() {
-  const value = window.localStorage.getItem(storageKey);
+export async function loadMapViewport(userId) {
+  const value = await locationCache.read('viewport',userId);
   return value ? parseMapViewport(value) : null;
 }
 
-export async function saveMapViewport(viewport) {
-  window.localStorage.setItem(storageKey, JSON.stringify(viewport));
+export async function saveMapViewport(viewport,userId) {
+  await locationCache.write('viewport',userId,JSON.stringify(viewport));
 }

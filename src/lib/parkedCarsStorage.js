@@ -1,12 +1,17 @@
 import { File, Paths } from 'expo-file-system';
-import { parkedCarCacheKey } from './parkedCarSnapshot';
+import * as SecureStore from 'expo-secure-store';
+import { createLocationCache } from './locationCache.mjs';
 
-export async function loadParkedCars(userId) {
-  const file = new File(Paths.document, parkedCarCacheKey(userId));
-  return file.exists ? file.text() : null;
-}
-
-export async function saveParkedCars(userId, data) {
-  const file = new File(Paths.document, parkedCarCacheKey(userId));
-  await file.write(data);
-}
+export const locationCache = createLocationCache({
+  get: key => SecureStore.getItemAsync(key),
+  set: (key,value) => SecureStore.setItemAsync(key,value,{
+    keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  }),
+  remove: key => SecureStore.deleteItemAsync(key),
+  async cleanup() {
+    await SecureStore.deleteItemAsync('parkd.mapViewport.v1');
+    for (const file of Paths.document.list()) {
+      if (file instanceof File && file.name.startsWith('parkd-parked-cars-v1-')) file.delete();
+    }
+  },
+});

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadMapViewport, saveMapViewport } from '../lib/mapViewportStorage';
 
-export default function useMapViewport() {
+export default function useMapViewport(userId) {
   const [viewport, setViewport] = useState(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const saveQueue = useRef(Promise.resolve());
@@ -9,7 +9,7 @@ export default function useMapViewport() {
 
   useEffect(() => {
     let isMounted = true;
-    loadMapViewport()
+    loadMapViewport(userId)
       .then(savedViewport => {
         if (isMounted) {
           setViewport(savedViewport);
@@ -29,13 +29,13 @@ export default function useMapViewport() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [userId]);
 
   const updateViewport = useCallback(nextViewport => {
     setViewport(nextViewport);
     // Keep writes ordered so a slower earlier save cannot overwrite a newer map position.
     saveQueue.current = saveQueue.current
-      .then(() => saveMapViewport(nextViewport))
+      .then(() => saveMapViewport(nextViewport,userId))
       .then(() => {
         saveFailed.current = false;
       })
@@ -45,7 +45,7 @@ export default function useMapViewport() {
           saveFailed.current = true;
         }
       });
-  }, []);
+  }, [userId]);
 
   return { viewport, isLoaded, updateViewport };
 }
