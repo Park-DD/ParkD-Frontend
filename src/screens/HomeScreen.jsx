@@ -19,7 +19,7 @@ export default function HomeScreen() {
   const { user } = useUser();
   const insets = useSafeAreaInsets();
   // Wait for persisted camera state before mounting the map, avoiding a default-camera flash.
-  const { viewport: mapViewport, isLoaded: isMapViewportLoaded, updateViewport } = useMapViewport();
+  const { viewport: mapViewport, isLoaded: isMapViewportLoaded, updateViewport } = useMapViewport(userId);
   const [location, setLocation] = useState(null);
   const [parkingOrigin, setParkingOrigin] = useState(null);
   const [parkingPanelHeight, setParkingPanelHeight] = useState(0);

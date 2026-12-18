@@ -66,6 +66,10 @@ The initial upload uses `text/csv`. Subsequent requests use the job ID and JSON.
 
 In development only, set EXPO_PUBLIC_TEST_ADS=1 and EXPO_PUBLIC_AD_KILL_SWITCH=0 and restart Expo. Open a non-admin profile outside a parking flow. The local mock uses synthetic consent and a free entitlement. Closing within 1.5 seconds cancels the placement. The process shares a 30 minute cooldown and a rolling cap of three per 24 hours. Restarting resets the mock. Remove either setting and restart to disable. No advertising service, tracking or purchase flow is connected. Live consent, entitlement verification, durable caps and remote shutdown require approval and integration before any release.
 
+## Location privacy
+
+The native client uses device-only SecureStore entries in bounded chunks. Web uses sessionStorage unless EXPO_PUBLIC_PERSIST_LOCATION=1 opts a trusted build into persistent local storage. Snapshots expire on access after 24 hours. Startup clears legacy files, account changes clear mismatched caches and logout clears both keys. The server remains authoritative. Verify offline restart, sign-out, user switching and app upgrade on both devices and web.
+
 ## Verify a change
 
 Run these commands from `ParkD-Frontend`.

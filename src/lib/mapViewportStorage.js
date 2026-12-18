@@ -1,6 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
-
-const storageKey = 'parkd.mapViewport.v1';
+import { locationCache } from './parkedCarsStorage';
 
 // Reject invalid stored data instead of restoring the map to an unpredictable camera position.
 function parseMapViewport(value) {
@@ -25,11 +23,11 @@ function parseMapViewport(value) {
   return { center, zoom };
 }
 
-export async function loadMapViewport() {
-  const value = await SecureStore.getItemAsync(storageKey);
+export async function loadMapViewport(userId) {
+  const value = await locationCache.read('viewport',userId);
   return value ? parseMapViewport(value) : null;
 }
 
-export async function saveMapViewport(viewport) {
-  await SecureStore.setItemAsync(storageKey, JSON.stringify(viewport));
+export async function saveMapViewport(viewport,userId) {
+  await locationCache.write('viewport',userId,JSON.stringify(viewport));
 }

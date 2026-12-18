@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readParkedCars, serializeParkedCars } from '../lib/parkedCarSnapshot';
-import { loadParkedCars, saveParkedCars } from '../lib/parkedCarsStorage';
+import { locationCache } from '../lib/parkedCarsStorage';
 
 const noParkedCars = [];
 
@@ -17,7 +17,7 @@ export default function useParkedCars(userId) {
       return;
     }
     let active = true;
-    loadParkedCars(userId).then(value => {
+    locationCache.read('cars',userId).then(value => {
       if (active && value !== null) {
         const cars = readParkedCars(value);
         // The API can finish before storage. A late cache read must never replace live pins.
@@ -32,7 +32,7 @@ export default function useParkedCars(userId) {
   useEffect(() => {
     if (userId && snapshot?.userId === userId && !snapshot.cached) {
       const data = serializeParkedCars(snapshot.cars);
-      writes.current = writes.current.then(() => saveParkedCars(userId, data)).catch(() => {
+      writes.current = writes.current.then(() => locationCache.write('cars',userId,data)).catch(() => {
         // Keep the live in-memory view usable if this device cannot write the cache.
       });
     }

@@ -1,11 +1,28 @@
-import { ClerkProvider } from '@clerk/expo';
+import { ClerkProvider, useAuth } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { resourceCache } from '@clerk/expo/resource-cache';
+import { useEffect, useState } from 'react';
+import { locationCache } from './src/lib/parkedCarsStorage';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HomeScreen from './src/screens/HomeScreen';
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+
+function AccountHome() {
+  const { isLoaded, userId } = useAuth({ treatPendingAsSignedOut:false });
+  const [ready, setReady] = useState();
+  useEffect(() => {
+    if (!isLoaded) return;
+    let current = true;
+    locationCache.activate(userId).catch(() => {}).then(() => {
+      if (current) setReady({userId});
+    });
+    return () => { current = false; };
+  }, [isLoaded,userId]);
+  if (!isLoaded || !ready || ready.userId !== userId) return null;
+  return <HomeScreen key={userId || 'signed-out'} />;
+}
 
 export default function App() {
   if (!publishableKey) {
@@ -29,7 +46,7 @@ export default function App() {
         tokenCache={tokenCache}
         __experimental_resourceCache={Platform.OS === 'web' ? undefined : resourceCache}
       >
-        <HomeScreen />
+        <AccountHome />
       </ClerkProvider>
     </SafeAreaProvider>
   );
