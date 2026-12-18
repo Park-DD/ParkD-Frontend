@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../lib/configuredApi';
 import { markerColor } from '../lib/parkingRules.mjs';
 import ParkingLoader from './ParkingLoader';
 import { useAuth } from '@clerk/expo';
@@ -12,7 +13,6 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import './LocationMap.web.css';
 
 const accessToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
 const parkingSignTileUrl = apiBaseUrl ? `${apiBaseUrl}/api/parking-signs/tiles/{z}/{x}/{y}.pbf` : null;
 const mapStyle = 'mapbox://styles/mapbox/streets-v12';
 const configurationError = !accessToken

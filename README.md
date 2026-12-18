@@ -65,8 +65,11 @@ The native sign-in/sign-up and profile screens use Clerk's native components. Th
 Parking data is stored by the Express backend. Set `EXPO_PUBLIC_API_BASE_URL` in `ParkD-Frontend/.env.local` to the backend's reachable URL:
 
 ```env
+EXPO_PUBLIC_ALLOW_DEV_HTTP=1
 EXPO_PUBLIC_API_BASE_URL=http://192.168.1.10:3000
 ```
+
+Release and preview builds require HTTPS. Set EXPO_PUBLIC_API_BASE_URL before EAS builds and omit EXPO_PUBLIC_ALLOW_DEV_HTTP. Use HTTP only with test accounts on a trusted development network.
 
 Use your computer's LAN IP when testing on a physical device; `localhost` on a phone refers to the phone itself. For web on the same computer, `http://localhost:3000` can be used. Restart Expo after changing the value.
 

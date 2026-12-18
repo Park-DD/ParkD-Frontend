@@ -1,11 +1,11 @@
 import { create, isAxiosError } from 'axios';
 
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
+import { apiBaseUrl } from './configuredApi';
 export const parkingNoteLimit = 240;
 
 function getApiBaseUrl() {
   if (!apiBaseUrl) {
-    throw new Error("Backend API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL to the backend's HTTP URL and restart the app.");
+    throw new Error("Backend API URL is not configured. Set EXPO_PUBLIC_API_BASE_URL to the backend's HTTPS URL and restart the app.");
   }
 
   let url;
